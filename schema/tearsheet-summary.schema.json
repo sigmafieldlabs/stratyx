@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TearsheetSummary",
+  "description": "Compact summary payload retained for lightweight JSON tearsheet rendering.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "description": "Strategy or execution mandate title.",
+      "type": "string"
+    },
+    "sharpe_ratio": {
+      "description": "Annualized net Sharpe Ratio.",
+      "type": "number",
+      "format": "double"
+    },
+    "deflated_sharpe_prob": {
+      "description": "Deflated Sharpe Ratio (`DSR` probability in `[0, 1]`).",
+      "type": "number",
+      "format": "double"
+    },
+    "max_drawdown_pct": {
+      "description": "Maximum peak-to-trough drawdown percentage (`>= 0.0`).",
+      "type": "number",
+      "format": "double"
+    },
+    "fill_count": {
+      "description": "Total executed fills count.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "tca": {
+      "description": "Optional Perold 4-part Implementation Shortfall TCA breakdown.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ImplementationShortfallBreakdown"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "risk_metrics": {
+      "description": "Optional institutional tail-risk and downside analytics (`Sortino`, `Calmar`, `Omega`, `CVaR`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortfolioRiskMetrics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "equity_curve": {
+      "description": "Equity curve points normalized to `100.0` at inception for inline SVG sparkline rendering.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      }
+    }
+  },
+  "required": [
+    "title",
+    "sharpe_ratio",
+    "deflated_sharpe_prob",
+    "max_drawdown_pct",
+    "fill_count",
+    "equity_curve"
+  ],
+  "$defs": {
+    "ImplementationShortfallBreakdown": {
+      "description": "Exact telescoping Perold (1988) Implementation Shortfall breakdown in quote currency and bps.",
+      "type": "object",
+      "properties": {
+        "delay_cost_cash": {
+          "description": "Slippage incurred between decision price $P_d$ and desk/algo arrival price $P_0$ on filled qty.",
+          "type": "number",
+          "format": "double"
+        },
+        "execution_impact_cash": {
+          "description": "Market impact and spread cost between arrival price $P_0$ and average fill price $\\bar{P}_{\\text{exec}}$.",
+          "type": "number",
+          "format": "double"
+        },
+        "opportunity_cost_cash": {
+          "description": "Unfilled residual opportunity cost $(Q - Q_{\\text{exec}})(P_{\\text{end}} - P_d)$ (signed by side).",
+          "type": "number",
+          "format": "double"
+        },
+        "explicit_fees_cash": {
+          "description": "Explicit brokerage commissions + exchange fees minus maker/inverted rebates.",
+          "type": "number",
+          "format": "double"
+        },
+        "total_shortfall_cash": {
+          "description": "Total Implementation Shortfall (`delay + execution_impact + opportunity + explicit_fees`).",
+          "type": "number",
+          "format": "double"
+        },
+        "total_shortfall_bps": {
+          "description": "Total Implementation Shortfall normalized by decision notional $Q \\cdot P_d$ in basis points.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "delay_cost_cash",
+        "execution_impact_cash",
+        "opportunity_cost_cash",
+        "explicit_fees_cash",
+        "total_shortfall_cash",
+        "total_shortfall_bps"
+      ]
+    },
+    "PortfolioRiskMetrics": {
+      "description": "Comprehensive institutional risk and tail-loss analytics computed from a period return series (`U4`).",
+      "type": "object",
+      "properties": {
+        "annualized_return": {
+          "description": "Compounded annualized geometric return (`CAGR`).",
+          "type": "number",
+          "format": "double"
+        },
+        "annualized_volatility": {
+          "description": "Annualized return volatility.",
+          "type": "number",
+          "format": "double"
+        },
+        "sharpe_ratio": {
+          "description": "Annualized Sharpe Ratio above `risk_free_per_period`.",
+          "type": "number",
+          "format": "double"
+        },
+        "sortino_ratio": {
+          "description": "Annualized Sortino Ratio penalizing only downside semi-deviation below `risk_free_per_period`.",
+          "type": "number",
+          "format": "double"
+        },
+        "calmar_ratio": {
+          "description": "Calmar Ratio (`annualized_return / max_drawdown_fraction`).",
+          "type": "number",
+          "format": "double"
+        },
+        "omega_ratio": {
+          "description": "Keating & Shadwick Omega Ratio ($\\sum \\max(0, r_t - \\tau) / \\sum \\max(0, \\tau - r_t)$).",
+          "type": "number",
+          "format": "double"
+        },
+        "tail_ratio": {
+          "description": "Tail Ratio (`|95th percentile return| / |5th percentile return|`).",
+          "type": "number",
+          "format": "double"
+        },
+        "profit_factor": {
+          "description": "Gross profit divided by gross loss (`sum(r > 0) / |sum(r < 0)|`).",
+          "type": "number",
+          "format": "double"
+        },
+        "win_rate": {
+          "description": "Fraction of positive-return periods (`[0, 1]`).",
+          "type": "number",
+          "format": "double"
+        },
+        "skewness": {
+          "description": "Sample third standardized moment (skewness).",
+          "type": "number",
+          "format": "double"
+        },
+        "excess_kurtosis": {
+          "description": "Sample fourth standardized excess moment ($\\text{kurtosis} - 3$).",
+          "type": "number",
+          "format": "double"
+        },
+        "historical_var_95": {
+          "description": "Non-parametric 95% Historical Value-at-Risk (positive loss fraction).",
+          "type": "number",
+          "format": "double"
+        },
+        "historical_cvar_95": {
+          "description": "Non-parametric 95% Expected Shortfall / Conditional VaR (positive loss fraction).",
+          "type": "number",
+          "format": "double"
+        },
+        "historical_var_99": {
+          "description": "Non-parametric 99% Historical Value-at-Risk (positive loss fraction).",
+          "type": "number",
+          "format": "double"
+        },
+        "historical_cvar_99": {
+          "description": "Non-parametric 99% Expected Shortfall / Conditional VaR (positive loss fraction).",
+          "type": "number",
+          "format": "double"
+        },
+        "cornish_fisher_var_99": {
+          "description": "Four-moment Cornish–Fisher 99% Value-at-Risk capturing negative skew & kurtosis fat tails.",
+          "type": "number",
+          "format": "double"
+        },
+        "max_drawdown_pct": {
+          "description": "Maximum peak-to-trough percentage drawdown (`[0, 100]`).",
+          "type": "number",
+          "format": "double"
+        },
+        "underwater_drawdown_pct": {
+          "description": "Underwater percentage drawdown trajectory (`<= 0.0` at every point, length `returns.len() + 1`).",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "required": [
+        "annualized_return",
+        "annualized_volatility",
+        "sharpe_ratio",
+        "sortino_ratio",
+        "calmar_ratio",
+        "omega_ratio",
+        "tail_ratio",
+        "profit_factor",
+        "win_rate",
+        "skewness",
+        "excess_kurtosis",
+        "historical_var_95",
+        "historical_cvar_95",
+        "historical_var_99",
+        "historical_cvar_99",
+        "cornish_fisher_var_99",
+        "max_drawdown_pct",
+        "underwater_drawdown_pct"
+      ]
+    }
+  }
+}

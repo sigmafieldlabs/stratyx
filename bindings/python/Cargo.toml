@@ -1,0 +1,29 @@
+[package]
+name = "stratyx-py"
+description = "Python bindings for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[lib]
+name = "stratyx"
+crate-type = ["cdylib"]
+doc = false
+test = false
+
+[dependencies]
+pyo3 = { workspace = true, features = ["abi3-py310"] }
+serde.workspace = true
+serde_json.workspace = true
+stratyx = { workspace = true, default-features = false }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+stratyx = { workspace = true, features = ["parallel", "parquet", "onnx", "live"] }
+
+[lints]
+workspace = true

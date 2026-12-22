@@ -1,0 +1,662 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StrategySpec",
+  "description": "Declarative, JSON-schema-backed strategy specification (`\"type\"`-tagged `snake_case`) consumable\nby [`crate::Feed::replay`], [`crate::Universe::backtest`], and [`crate::Universe::compare`].",
+  "oneOf": [
+    {
+      "description": "Avellaneda–Stoikov (2008) inventory-skewed L3 limit-order-book market maker.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "avellaneda_stoikov"
+        },
+        "risk_aversion_gamma": {
+          "description": "Inventory risk-aversion $\\gamma > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "intensity_kappa": {
+          "description": "Order arrival decay $\\kappa > 0$ (`1/ticks`).",
+          "type": "number",
+          "format": "double"
+        },
+        "volatility_ticks": {
+          "description": "Diffusive volatility $\\sigma > 0$ (`ticks / sqrt(s)`).",
+          "type": "number",
+          "format": "double"
+        },
+        "horizon_sec": {
+          "description": "Inventory horizon $\\tau > 0$ (`seconds`).",
+          "type": "number",
+          "format": "double"
+        },
+        "quote_lots": {
+          "description": "Passive quote size in lots (`> 0`).",
+          "type": "integer",
+          "format": "int64"
+        },
+        "max_inventory_lots": {
+          "description": "Hard absolute inventory ceiling in lots (`> 0`).",
+          "type": "integer",
+          "format": "int64"
+        },
+        "hysteresis_ticks": {
+          "description": "Quote-flicker hysteresis floor in ticks (`>= 1`).",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "type",
+        "risk_aversion_gamma",
+        "intensity_kappa",
+        "volatility_ticks",
+        "horizon_sec",
+        "quote_lots",
+        "max_inventory_lots",
+        "hysteresis_ticks"
+      ]
+    },
+    {
+      "description": "Guéant–Lehalle–Fernandez-Tapia (2013) infinite-horizon market maker with hard inventory caps.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "glft_market_maker"
+        },
+        "gamma": {
+          "description": "Risk-aversion $\\gamma > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "sigma_ticks": {
+          "description": "Volatility $\\sigma > 0$ (`ticks / sqrt(s)`).",
+          "type": "number",
+          "format": "double"
+        },
+        "intensity_a": {
+          "description": "Touch arrival scale $A > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "kappa": {
+          "description": "Arrival decay $\\kappa > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "quote_lots": {
+          "description": "Passive quote size in lots (`> 0`).",
+          "type": "integer",
+          "format": "int64"
+        },
+        "max_inventory_lots": {
+          "description": "Hard inventory bound $Q_{\\max} > 0$.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "type",
+        "gamma",
+        "sigma_ticks",
+        "intensity_a",
+        "kappa",
+        "quote_lots",
+        "max_inventory_lots"
+      ]
+    },
+    {
+      "description": "Listed & crypto options surface market maker with SVI vol surface, vega skew, and `MMP`.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "options_market_maker"
+        },
+        "atm_vol": {
+          "description": "At-the-money implied volatility (`> 0`).",
+          "type": "number",
+          "format": "double"
+        },
+        "svi_rho": {
+          "description": "SVI correlation skew $\\rho \\in (-1, 1)$.",
+          "type": "number",
+          "format": "double"
+        },
+        "half_spread_ticks": {
+          "description": "Base half-spread in ticks (`> 0`).",
+          "type": "number",
+          "format": "double"
+        },
+        "vega_skew_coeff": {
+          "description": "Vega inventory skew coefficient.",
+          "type": "number",
+          "format": "double"
+        },
+        "mmp_max_fills": {
+          "description": "Mass-Quote Protection (`MMP`) rapid-fill trip count (`>= 1`).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "atm_vol",
+        "svi_rho",
+        "half_spread_ticks",
+        "vega_skew_coeff",
+        "mmp_max_fills"
+      ]
+    },
+    {
+      "description": "Concentrated-liquidity `Uniswap v3` active LP range + CEX perpetual delta-hedger.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "defi_amm_lp"
+        },
+        "price_lower": {
+          "description": "Lower active tick price ($P_a > 0$).",
+          "type": "number",
+          "format": "double"
+        },
+        "price_upper": {
+          "description": "Upper active tick price ($P_b > P_a$).",
+          "type": "number",
+          "format": "double"
+        },
+        "liquidity": {
+          "description": "Invariant liquidity $L > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "hedge_band_token0": {
+          "description": "Delta-hedge no-trade band in base token0 units (`>= 0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "price_lower",
+        "price_upper",
+        "liquidity",
+        "hedge_band_token0"
+      ]
+    },
+    {
+      "description": "Kalman-filter dynamic-beta cointegrated pairs statistical arbitrage.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "kalman_pairs"
+        },
+        "entry_z": {
+          "description": "Entry z-score threshold (`> exit_z`).",
+          "type": "number",
+          "format": "double"
+        },
+        "exit_z": {
+          "description": "Mean-reversion exit z-score threshold (`> 0`).",
+          "type": "number",
+          "format": "double"
+        },
+        "stop_z": {
+          "description": "Cointegration breakdown stop-loss z-score (`> entry_z`).",
+          "type": "number",
+          "format": "double"
+        },
+        "gross_leverage": {
+          "description": "Target gross allocation leverage (`> 0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "entry_z",
+        "exit_z",
+        "stop_z",
+        "gross_leverage"
+      ]
+    },
+    {
+      "description": "Time-Series Momentum (`TSMOM`) + Carry systematic macro / multi-asset allocator.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "trend_carry"
+        },
+        "lookback_bars": {
+          "description": "Trailing trend lookback window in bars (`>= 2`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "carry_weight": {
+          "description": "Blending weight on carry vs. trend (`[0.0, 1.0]`).",
+          "type": "number",
+          "format": "double"
+        },
+        "target_annual_vol": {
+          "description": "Target annualized portfolio volatility (`> 0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "lookback_bars",
+        "carry_weight",
+        "target_annual_vol"
+      ]
+    },
+    {
+      "description": "Look-ahead-safe Point-in-Time (`PIT`) fundamental cross-sectional factor long/short portfolio.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "cross_sectional_factor"
+        },
+        "metric": {
+          "description": "PIT fundamental metric key (e.g. `\"eps\"`, `\"roe\"`, `\"fcf_yield\"`).",
+          "type": "string"
+        },
+        "quantile_fraction": {
+          "description": "Top/bottom quantile fraction (`(0.0, 0.5]`).",
+          "type": "number",
+          "format": "double"
+        },
+        "gross_leverage": {
+          "description": "Target gross leverage (`> 0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "metric",
+        "quantile_fraction",
+        "gross_leverage"
+      ]
+    },
+    {
+      "description": "Online microstructure `OFI` + queue-imbalance linear/ML directional alpha strategy.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ml_microstructure"
+        },
+        "entry_threshold": {
+          "description": "Signal entry threshold (`> 0`).",
+          "type": "number",
+          "format": "double"
+        },
+        "ofi_weight": {
+          "description": "Weight on normalized Level-1 `OFI`.",
+          "type": "number",
+          "format": "double"
+        },
+        "imbalance_weight": {
+          "description": "Weight on BBO queue imbalance.",
+          "type": "number",
+          "format": "double"
+        },
+        "order_lots": {
+          "description": "Order size in lots (`> 0`).",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "type",
+        "entry_threshold",
+        "ofi_weight",
+        "imbalance_weight",
+        "order_lots"
+      ]
+    },
+    {
+      "description": "Johansen (1991) $N$-asset VECM cointegrated basket statistical arbitrage (`U5`).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "johansen_basket"
+        },
+        "lookback_bars": {
+          "description": "Rolling VECM estimation window in bars (`>= 12`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "entry_z": {
+          "description": "Spread z-score entry threshold (`> exit_z`).",
+          "type": "number",
+          "format": "double"
+        },
+        "exit_z": {
+          "description": "Spread z-score mean-reversion exit threshold (`> 0`).",
+          "type": "number",
+          "format": "double"
+        },
+        "gross_leverage": {
+          "description": "Target gross basket leverage (`> 0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "lookback_bars",
+        "entry_z",
+        "exit_z",
+        "gross_leverage"
+      ]
+    },
+    {
+      "description": "Five-stage institutional modular pipeline (`Universe -> Alpha -> Portfolio -> Execution -> Risk`, `U5`).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "modular_pipeline"
+        },
+        "momentum_lookback": {
+          "description": "Trailing momentum/alpha horizon in bars (`>= 2`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "pipeline": {
+          "description": "Declarative 5-stage pipeline configuration.",
+          "$ref": "#/$defs/ModularStrategyPipeline"
+        }
+      },
+      "required": [
+        "type",
+        "momentum_lookback",
+        "pipeline"
+      ]
+    },
+    {
+      "description": "User-defined row-major (`n_periods × n_assets`) target portfolio weight matrix.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "custom_weights"
+        },
+        "name": {
+          "description": "Display name for tearsheets, tournaments, and walk-forward tables.",
+          "type": "string"
+        },
+        "weights": {
+          "description": "Flattened row-major `n_periods × n_assets` target portfolio weights.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "weights"
+      ]
+    }
+  ],
+  "$defs": {
+    "ModularStrategyPipeline": {
+      "description": "Complete 5-stage institutional strategy pipeline (`Universe -> Alpha -> Portfolio -> Execution -> Risk`).",
+      "type": "object",
+      "properties": {
+        "universe_filter": {
+          "description": "Stage 1 universe filter.",
+          "$ref": "#/$defs/UniverseFilterConfig",
+          "default": {
+            "min_price": 5.0,
+            "min_adv_notional": 5000000.0,
+            "max_spread_bps": 35.0,
+            "max_constituents": 100
+          }
+        },
+        "construction": {
+          "description": "Stage 3 portfolio construction model.",
+          "$ref": "#/$defs/PortfolioConstructionMethod",
+          "default": {
+            "type": "dollar_neutral_ir_weighted",
+            "gross_leverage": 1.5,
+            "max_weight": 0.4,
+            "turnover_buffer": 0.01
+          }
+        },
+        "execution": {
+          "description": "Stage 4 execution child-slicing policy.",
+          "$ref": "#/$defs/ExecutionSlicingRule",
+          "default": {
+            "type": "twap_slices",
+            "slices": 2
+          }
+        },
+        "risk_overlay": {
+          "description": "Stage 5 risk management overlay.",
+          "$ref": "#/$defs/RiskOverlayConfig",
+          "default": {
+            "drawdown_brake_start": 0.08,
+            "drawdown_hard_stop": 0.16,
+            "max_gross_leverage": 2.0,
+            "max_single_weight": 0.25
+          }
+        }
+      }
+    },
+    "UniverseFilterConfig": {
+      "description": "Stage 1 — Coarse & fine liquidity/microstructure universe screener.",
+      "type": "object",
+      "properties": {
+        "min_price": {
+          "description": "Minimum share/unit price (`e.g. $5.00` penny-stock exclusion).",
+          "type": "number",
+          "format": "double",
+          "default": 5.0
+        },
+        "min_adv_notional": {
+          "description": "Minimum trailing average daily dollar volume (`e.g. $10_000_000`).",
+          "type": "number",
+          "format": "double",
+          "default": 5000000.0
+        },
+        "max_spread_bps": {
+          "description": "Maximum bid-ask spread ceiling in basis points.",
+          "type": "number",
+          "format": "double",
+          "default": 35.0
+        },
+        "max_constituents": {
+          "description": "Maximum count of top-liquidity assets admitted (`>= 1`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 100
+        }
+      }
+    },
+    "PortfolioConstructionMethod": {
+      "description": "Stage 3 — Standalone Trading-Desk Portfolio Construction rule translating [`AlphaInsight`]s into\ntarget portfolio weights.",
+      "oneOf": [
+        {
+          "description": "Equal-weight signed allocation across active insights (`sum(|w|) == gross_leverage`).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "equal_weight"
+            },
+            "gross_leverage": {
+              "description": "Target gross exposure (`e.g. 1.0`).",
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "type",
+            "gross_leverage"
+          ]
+        },
+        {
+          "description": "Inverse-volatility risk-parity weighting scaled to `target_annual_vol`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "inverse_vol_risk_parity"
+            },
+            "target_annual_vol": {
+              "description": "Target annualized portfolio volatility (`e.g. 0.12`).",
+              "type": "number",
+              "format": "double"
+            },
+            "max_weight": {
+              "description": "Per-name absolute weight cap.",
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "type",
+            "target_annual_vol",
+            "max_weight"
+          ]
+        },
+        {
+          "description": "Dollar-neutral confidence/information-ratio weighted long-short book with turnover buffer.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "dollar_neutral_ir_weighted"
+            },
+            "gross_leverage": {
+              "description": "Gross long + short leverage (`e.g. 2.0` = `100%` long / `100%` short).",
+              "type": "number",
+              "format": "double"
+            },
+            "max_weight": {
+              "description": "Per-name absolute weight cap.",
+              "type": "number",
+              "format": "double"
+            },
+            "turnover_buffer": {
+              "description": "No-trade turnover band (`|w_new - w_old| < buffer` retains `w_old`).",
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "type",
+            "gross_leverage",
+            "max_weight",
+            "turnover_buffer"
+          ]
+        }
+      ]
+    },
+    "ExecutionSlicingRule": {
+      "description": "Stage 4 — Child-order slicing policy translating portfolio weight deltas into execution slices.",
+      "oneOf": [
+        {
+          "description": "Single immediate slice (`100%` on rebalance bar).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "immediate"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Uniform `N`-slice intraday TWAP child schedule.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "twap_slices"
+            },
+            "slices": {
+              "description": "Slice count (`>= 1`).",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "slices"
+          ]
+        },
+        {
+          "description": "Volume-participation cap (`max_pov_rate` of bar `ADV`).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "max_participation"
+            },
+            "max_pov_rate": {
+              "description": "Participation ceiling in `(0.0, 0.5]`.",
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "type",
+            "max_pov_rate"
+          ]
+        }
+      ]
+    },
+    "RiskOverlayConfig": {
+      "description": "Stage 5 — Real-time Risk Management Overlay (drawdown brake + concentration/leverage ceilings).",
+      "type": "object",
+      "properties": {
+        "drawdown_brake_start": {
+          "description": "Drawdown fraction (`e.g. 0.08` = `8%`) where linear de-leveraging begins.",
+          "type": "number",
+          "format": "double",
+          "default": 0.08
+        },
+        "drawdown_hard_stop": {
+          "description": "Hard stop drawdown fraction (`e.g. 0.15` = `15%`) flattening portfolio to `0.0`.",
+          "type": "number",
+          "format": "double",
+          "default": 0.16
+        },
+        "max_gross_leverage": {
+          "description": "Maximum portfolio gross leverage (`sum(|w_i|)`).",
+          "type": "number",
+          "format": "double",
+          "default": 2.0
+        },
+        "max_single_weight": {
+          "description": "Maximum single-asset absolute weight (`|w_i|`).",
+          "type": "number",
+          "format": "double",
+          "default": 0.25
+        }
+      }
+    }
+  }
+}

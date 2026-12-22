@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VenueScorecard",
+  "description": "Aggregated execution-quality scorecard for a single venue (`MiFID II RTS 27/28` / Best-Ex audit).",
+  "type": "object",
+  "properties": {
+    "venue": {
+      "description": "Venue slug (`\"NASDAQ\"`, `\"EDGX_INV\"`, `\"IEX_DARK\"`).",
+      "type": "string"
+    },
+    "fill_count": {
+      "description": "Number of fills executed on this venue.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "total_qty": {
+      "description": "Executed share/lot quantity.",
+      "type": "number",
+      "format": "double"
+    },
+    "volume_share": {
+      "description": "Fraction of overall blotter volume executed on this venue (`[0.0, 1.0]`).",
+      "type": "number",
+      "format": "double"
+    },
+    "spread_capture_bps": {
+      "description": "Volume-weighted instantaneous spread capture (`> 0`) or spread paid (`< 0`) vs mid at fill (`bps`).",
+      "type": "number",
+      "format": "double"
+    },
+    "adverse_selection_1s_bps": {
+      "description": "Volume-weighted `+1s` adverse-selection mid movement after fill (`< 0` = toxic movement against us, `bps`).",
+      "type": "number",
+      "format": "double"
+    },
+    "net_rebate_bps": {
+      "description": "Net exchange rebate (`> 0`) or fee (`< 0`) in basis points.",
+      "type": "number",
+      "format": "double"
+    },
+    "net_markout_1s_bps": {
+      "description": "Net all-in `+1s` markout PnL (`spread_capture + adverse_selection_1s + net_rebate`, `bps`).",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "required": [
+    "venue",
+    "fill_count",
+    "total_qty",
+    "volume_share",
+    "spread_capture_bps",
+    "adverse_selection_1s_bps",
+    "net_rebate_bps",
+    "net_markout_1s_bps"
+  ]
+}

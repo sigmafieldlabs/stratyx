@@ -1,0 +1,34 @@
+[package]
+name = "stratyx-live"
+description = "Unified MarketDataFeed and ExecutionGateway ports, A/B sequence-gap book recovery, and token-bucket rate limiters for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = [
+    "dep:schemars",
+    "stratyx-core/schema",
+    "stratyx-book/schema",
+    "stratyx-oms/schema",
+    "stratyx-wire/schema",
+]
+
+[dependencies]
+crossbeam-queue.workspace = true
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+stratyx-oms.workspace = true
+stratyx-wire.workspace = true
+schemars = { workspace = true, optional = true }
+
+[lints]
+workspace = true

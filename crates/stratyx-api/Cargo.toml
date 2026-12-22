@@ -1,0 +1,49 @@
+[package]
+name = "stratyx-api"
+description = "Ergonomic Tier-1 practitioner front door (Feed, Universe, StrategySpec, OrderMandate, ExecMethod, RiskPolicy, Tca, Show, and compiled-in datasets) for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+parallel = ["stratyx-sim/parallel"]
+parquet = ["stratyx-data/parquet"]
+schema = [
+    "dep:schemars",
+    "stratyx-analytics/schema",
+    "stratyx-book/schema",
+    "stratyx-core/schema",
+    "stratyx-data/schema",
+    "stratyx-execution/schema",
+    "stratyx-oms/schema",
+    "stratyx-reports/schema",
+    "stratyx-signals/schema",
+    "stratyx-sim/schema",
+    "stratyx-strategy/schema",
+]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+stratyx-analytics.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+stratyx-data.workspace = true
+stratyx-execution.workspace = true
+stratyx-oms.workspace = true
+stratyx-reports.workspace = true
+stratyx-signals.workspace = true
+stratyx-sim.workspace = true
+stratyx-strategy.workspace = true
+schemars = { workspace = true, optional = true }
+
+[lints]
+workspace = true

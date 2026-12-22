@@ -1,0 +1,28 @@
+[package]
+name = "stratyx-wire"
+description = "Zero-allocation MoldUDP64/ITCH 5.0, CME SBE, stack FIX 4.2/4.4 order codecs, deterministic STRX binary event journals, and O(1) HDR latency histograms for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = ["dep:schemars", "stratyx-core/schema", "stratyx-book/schema"]
+
+[dependencies]
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

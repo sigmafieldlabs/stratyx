@@ -1,0 +1,32 @@
+[package]
+name = "stratyx-alloc-audit"
+description = "CI GlobalAlloc zero-hot-path-allocation verification suite for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+stratyx-oms.workspace = true
+stratyx-signals.workspace = true
+stratyx-strategy.workspace = true
+stratyx-wire.workspace = true
+
+[lints.rust]
+missing_docs = "deny"
+unreachable_pub = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"

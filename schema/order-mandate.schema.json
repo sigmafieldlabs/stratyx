@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderMandate",
+  "description": "Validated institutional parent-order execution mandate.",
+  "type": "object",
+  "properties": {
+    "symbol": {
+      "description": "Traded symbol (`\"AAPL\"`, `\"ESZ6\"`, `\"BTCUSDT\"`).",
+      "$ref": "#/$defs/SymbolId"
+    },
+    "side": {
+      "description": "Parent order side (`Buy` or `Sell`).",
+      "$ref": "#/$defs/Side"
+    },
+    "total_qty": {
+      "description": "Total shares/lots to execute (`> 0`).",
+      "type": "number",
+      "format": "double"
+    },
+    "horizon_minutes": {
+      "description": "Execution horizon duration in minutes (`> 0`).",
+      "type": "number",
+      "format": "double"
+    },
+    "slices": {
+      "description": "Number of discrete decision slices (`>= 2`).",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "arrival_price": {
+      "description": "Arrival benchmark price (`> 0`).",
+      "type": "number",
+      "format": "double"
+    },
+    "volatility_per_min": {
+      "description": "Arithmetic price volatility per minute (`> 0`).",
+      "type": "number",
+      "format": "double"
+    },
+    "temp_impact_eta": {
+      "description": "Temporary linear market-impact coefficient $\\eta > 0$.",
+      "type": "number",
+      "format": "double"
+    },
+    "perm_impact_gamma": {
+      "description": "Permanent market-impact coefficient $\\gamma \\ge 0$.",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "required": [
+    "symbol",
+    "side",
+    "total_qty",
+    "horizon_minutes",
+    "slices",
+    "arrival_price",
+    "volatility_per_min",
+    "temp_impact_eta",
+    "perm_impact_gamma"
+  ],
+  "$defs": {
+    "SymbolId": {
+      "description": "Stack-packed 8-byte ASCII symbol identifier (`\"AAPL\"`, `\"BTCUSDT\"`, `\"ESZ6\"`).\n\nPacking up to 8 printable ASCII bytes into a big-endian `u64` preserves lexicographic ordering\nwhile allowing single-register equality, hashing, and `Copy` semantics in hot loops.\nSerializes to human-readable ASCII strings in JSON while accepting either ASCII strings or\nraw packed `u64` integers during deserialization.",
+      "type": "string"
+    },
+    "Side": {
+      "description": "Order or trade direction (`Buy` / `Sell`).",
+      "oneOf": [
+        {
+          "description": "Bid / buy direction (`+1` signed quantity sign).",
+          "type": "string",
+          "const": "Buy"
+        },
+        {
+          "description": "Ask / sell direction (`-1` signed quantity sign).",
+          "type": "string",
+          "const": "Sell"
+        }
+      ]
+    }
+  }
+}

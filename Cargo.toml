@@ -1,0 +1,99 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/*",
+    "bindings/python",
+    "bindings/wasm",
+    "tools/alloc-audit",
+    "tools/codegen",
+    "tools/fuzz-checks",
+]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Nnamdi Olisaeloka <nnamdi@sigmafieldlabs.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sigmafieldlabs/stratyx"
+homepage = "https://sigmafield.app/libraries/stratyx"
+keywords = ["finance", "trading", "microstructure", "orderbook", "execution"]
+categories = ["finance", "mathematics", "science", "simulation", "wasm"]
+
+[workspace.dependencies]
+stratyx-core = { path = "crates/stratyx-core", version = "=0.1.0" }
+stratyx-book = { path = "crates/stratyx-book", version = "=0.1.0" }
+stratyx-data = { path = "crates/stratyx-data", version = "=0.1.0" }
+stratyx-signals = { path = "crates/stratyx-signals", version = "=0.1.0" }
+stratyx-execution = { path = "crates/stratyx-execution", version = "=0.1.0" }
+stratyx-oms = { path = "crates/stratyx-oms", version = "=0.1.0" }
+stratyx-strategy = { path = "crates/stratyx-strategy", version = "=0.1.0" }
+stratyx-sim = { path = "crates/stratyx-sim", version = "=0.1.0" }
+stratyx-analytics = { path = "crates/stratyx-analytics", version = "=0.1.0" }
+stratyx-reports = { path = "crates/stratyx-reports", version = "=0.1.0" }
+stratyx-api = { path = "crates/stratyx-api", version = "=0.1.0" }
+stratyx-wire = { path = "crates/stratyx-wire", version = "=0.1.0" }
+stratyx-live = { path = "crates/stratyx-live", version = "=0.1.0" }
+stratyx-adapters = { path = "crates/stratyx-adapters", version = "=0.1.0", default-features = false }
+stratyx = { path = "crates/stratyx", version = "=0.1.0", default-features = false }
+
+rust_decimal = { version = "1.43", default-features = false, features = ["std", "serde"] }
+serde = { version = "1.0.228", features = ["derive", "rc"] }
+serde_json = { version = "1.0.140", features = ["float_roundtrip"] }
+schemars = { version = "1.2.3", features = ["preserve_order", "rust_decimal1"] }
+thiserror = "2.0.12"
+libm = "0.2.16"
+csv = "1.3"
+rayon = "1.12"
+bytes = "1.10"
+arrow-array = { version = "60.2", default-features = false }
+arrow-schema = { version = "60.2", default-features = false }
+parquet = { version = "60.2", default-features = false, features = ["arrow", "snap", "zstd"] }
+zstd = "0.13.3"
+nalgebra = { version = "0.33.2", default-features = false, features = ["std", "libm", "macros"] }
+tract-onnx = "0.21"
+crossbeam-queue = "0.3.12"
+hmac = "0.12.1"
+sha2 = "0.10.9"
+sha3 = "0.10"
+k256 = { version = "0.13", features = ["ecdsa"] }
+hex = "0.4.3"
+tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+
+pyo3 = "0.30"
+wasm-bindgen = "0.2.130"
+js-sys = "0.3.107"
+wasm-bindgen-test = "0.3.80"
+proptest = "1.7"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# Compact, deterministic WebAssembly build for npm and SigmaField Trading Web Workers.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+panic = "abort"

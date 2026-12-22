@@ -1,0 +1,576 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report",
+  "description": "Presentation-ready Stratyx `Report` rendering deterministically to 80-column ASCII desk\nblotters (`Display` / [`Report::to_text`]) and self-contained light/dark inline-SVG HTML5\ntearsheets ([`Report::to_html`]).",
+  "type": "object",
+  "properties": {
+    "title": {
+      "description": "Primary report title.",
+      "type": "string"
+    },
+    "kicker": {
+      "description": "Uppercase desk category kicker (e.g. `\"EXECUTION & TCA\"`, `\"L3 MARKET MAKING\"`).",
+      "type": "string"
+    },
+    "meta": {
+      "description": "Right-aligned metadata summary (`\"Instrument AAPL | Horizon 30m | Stratyx 0.1.0\"`).",
+      "type": "string"
+    },
+    "kpis": {
+      "description": "Summary KPI metric cards.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportKpi"
+      }
+    },
+    "charts": {
+      "description": "Top-level inline-SVG charts (used by compact single-section reports).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportChart"
+      }
+    },
+    "tables": {
+      "description": "Top-level structured data tables.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportTable"
+      }
+    },
+    "badges": {
+      "description": "Optional automated robustness, risk, and capacity health check badges.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportBadge"
+      }
+    },
+    "sections": {
+      "description": "Optional multi-section tearsheet layout with `<nav>` jump pills and 2-up grids.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportSection"
+      }
+    },
+    "provenance": {
+      "description": "Optional provenance / SHA-256 digest summary line.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "kicker",
+    "meta",
+    "kpis",
+    "charts",
+    "tables"
+  ],
+  "$defs": {
+    "ReportKpi": {
+      "description": "Top-row Key Performance Indicator card inside a [`Report`].",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Metric label (e.g. `\"Net Sharpe\"`, `\"Deflated Sharpe (DSR)\"`).",
+          "type": "string"
+        },
+        "value": {
+          "description": "Primary formatted metric value (e.g. `\"2.48\"`, `\"+14.2 bps\"`).",
+          "type": "string"
+        },
+        "subvalue": {
+          "description": "Optional secondary context line (e.g. `\"24 trials | PBO 4.2%\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "ReportChart": {
+      "description": "Self-contained inline-SVG chart specification inside a [`Report`].",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "Chart heading.",
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "Concise subtitle explaining units and convention.",
+          "type": "string"
+        },
+        "x_labels": {
+          "description": "Optional x-axis category, date, or point labels.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "description": "Visual chart kind.",
+          "$ref": "#/$defs/ChartKind"
+        },
+        "series": {
+          "description": "Series collection.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartSeries"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "x_labels",
+        "kind",
+        "series"
+      ]
+    },
+    "ChartKind": {
+      "description": "Inline-SVG chart geometry supported by [`Report`].",
+      "oneOf": [
+        {
+          "description": "Multi-series polyline trajectory (equity curves, rolling metrics, markouts).",
+          "type": "string",
+          "const": "Line"
+        },
+        {
+          "description": "Logarithmic Y-axis growth trajectory (`ln(y)` scaling for multi-year compounding).",
+          "type": "string",
+          "const": "LogGrowth"
+        },
+        {
+          "description": "Underwater percentage or dollar drawdown chart anchored at `0` with peak-valley highlight.",
+          "type": "string",
+          "const": "Drawdown"
+        },
+        {
+          "description": "Single-series signed vertical bars or multi-series grouped columns (calendar-year returns).",
+          "type": "string",
+          "const": "Bar"
+        },
+        {
+          "description": "Signed horizontal tornado bars (per-asset PnL attribution, factor/quote sensitivities).",
+          "type": "string",
+          "const": "HorizontalBar"
+        },
+        {
+          "description": "Cumulative cost-increasing waterfall chart (Perold 4-part Implementation Shortfall).",
+          "type": "string",
+          "const": "Waterfall"
+        },
+        {
+          "description": "Cumulative Gross-to-Net PnL bridge (`Gross Alpha -> Friction Steps -> Net Total PnL`).",
+          "type": "string",
+          "const": "PnlBridge"
+        },
+        {
+          "description": "Empirical frequency histogram with optional Gaussian curve (`series[1]`) and VaR lines (`series[2]`).",
+          "type": "string",
+          "const": "Histogram"
+        },
+        {
+          "description": "Signed Long (`+`) & Short (`-`) exposure area chart with Net & Gross leverage overlays.",
+          "type": "string",
+          "const": "ExposureArea"
+        },
+        {
+          "description": "2D Risk-Return or In-Sample -> Out-of-Sample vector degradation scatter chart.",
+          "type": "string",
+          "const": "Scatter"
+        }
+      ]
+    },
+    "ChartSeries": {
+      "description": "Named numeric series plotted inside a [`ReportChart`].",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Legend series label.",
+          "type": "string"
+        },
+        "values": {
+          "description": "Ordered y-values.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ]
+    },
+    "ReportTable": {
+      "description": "Tabular section inside a [`Report`] rendered in both 80-col ASCII and HTML5 `<table>`.\n\nRows with a single cell prefixed by `\"__SECTION__:\"` render as shaded category sub-headers.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "Section heading.",
+          "type": "string"
+        },
+        "headers": {
+          "description": "Column headers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "description": "Row-major formatted cells.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "title",
+        "headers",
+        "rows"
+      ]
+    },
+    "ReportBadge": {
+      "description": "Automated LEAN-style robustness, capacity, or risk health check pill displayed under `<nav>`.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Short check name (e.g. `\"PSR Significance\"`).",
+          "type": "string"
+        },
+        "value": {
+          "description": "Observed verdict value (e.g. `\"99.6% (>95%)\"`).",
+          "type": "string"
+        },
+        "tone": {
+          "description": "Color tone.",
+          "$ref": "#/$defs/BadgeTone"
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "tone"
+      ]
+    },
+    "BadgeTone": {
+      "description": "Visual severity/status tone of an automated [`ReportBadge`] health check.",
+      "oneOf": [
+        {
+          "description": "Positive institutional pass threshold (`teal`).",
+          "type": "string",
+          "const": "Pass"
+        },
+        {
+          "description": "Neutral informational context (`blue`).",
+          "type": "string",
+          "const": "Info"
+        },
+        {
+          "description": "Caution / moderate degradation (`amber`).",
+          "type": "string",
+          "const": "Warn"
+        },
+        {
+          "description": "Risk limit or overfitting alert (`coral`).",
+          "type": "string",
+          "const": "Alert"
+        }
+      ]
+    },
+    "ReportSection": {
+      "description": "Navigable thematic section inside a multi-section institutional [`Report`].",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "HTML anchor slug (`id=\"sec-{id}\"`).",
+          "type": "string"
+        },
+        "nav_label": {
+          "description": "Short label shown in the top `<nav>` pill bar.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Full section heading.",
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "Section subtitle / analytical question answered.",
+          "type": "string"
+        },
+        "blocks": {
+          "description": "Ordered visual and tabular blocks within this section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SectionBlock"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "nav_label",
+        "title",
+        "subtitle",
+        "blocks"
+      ]
+    },
+    "SectionBlock": {
+      "description": "Rich layout block inside a navigable [`ReportSection`].",
+      "oneOf": [
+        {
+          "description": "Grid of KPI summary cards.",
+          "type": "object",
+          "properties": {
+            "Kpis": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReportKpi"
+              }
+            }
+          },
+          "required": [
+            "Kpis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Full-width inline-SVG chart card.",
+          "type": "object",
+          "properties": {
+            "Chart": {
+              "$ref": "#/$defs/ReportChart"
+            }
+          },
+          "required": [
+            "Chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Side-by-side 2-up paired inline-SVG chart cards (`.two` responsive grid).",
+          "type": "object",
+          "properties": {
+            "ChartPair": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/ReportChart"
+                },
+                {
+                  "$ref": "#/$defs/ReportChart"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "ChartPair"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Structured data or scorecard table.",
+          "type": "object",
+          "properties": {
+            "Table": {
+              "$ref": "#/$defs/ReportTable"
+            }
+          },
+          "required": [
+            "Table"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "`Year × Jan..Dec + YTD` OKLab color-mixed Monthly Returns Seasonality Heatmap.",
+          "type": "object",
+          "properties": {
+            "MonthlyHeatmap": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "description": "Card title.",
+                  "type": "string"
+                },
+                "subtitle": {
+                  "description": "Explanatory subtitle.",
+                  "type": "string"
+                },
+                "rows": {
+                  "description": "Yearly rows (`Jan..Dec` + `YTD`).",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/MonthlyReturnRow"
+                  }
+                },
+                "win_rates_pct": {
+                  "description": "Monthly `%` of positive years across the sample (`Jan..Dec`).",
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "format": "double"
+                  },
+                  "minItems": 12,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "title",
+                "subtitle",
+                "rows",
+                "win_rates_pct"
+              ]
+            }
+          },
+          "required": [
+            "MonthlyHeatmap"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Diverging Long/Short `Asset × Time` portfolio weight strip.",
+          "type": "object",
+          "properties": {
+            "WeightStrip": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "description": "Card title.",
+                  "type": "string"
+                },
+                "subtitle": {
+                  "description": "Explanatory subtitle.",
+                  "type": "string"
+                },
+                "symbols": {
+                  "description": "Asset names (`N`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "x_labels": {
+                  "description": "Period date/step labels (`T`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "weights": {
+                  "description": "Row-major `T × N` signed weights.",
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "n_periods": {
+                  "description": "Total periods `T`.",
+                  "type": "integer",
+                  "format": "uint",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "title",
+                "subtitle",
+                "symbols",
+                "x_labels",
+                "weights",
+                "n_periods"
+              ]
+            }
+          },
+          "required": [
+            "WeightStrip"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Institutional methodology, transaction-cost model, and `SHA-256` provenance card.",
+          "type": "object",
+          "properties": {
+            "Methodology": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "description": "Card heading.",
+                  "type": "string"
+                },
+                "bullets": {
+                  "description": "Plain-English bullet disclosures.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "digest_hex": {
+                  "description": "Deterministic `SHA-256` input provenance digest prefix.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "bullets",
+                "digest_hex"
+              ]
+            }
+          },
+          "required": [
+            "Methodology"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "MonthlyReturnRow": {
+      "description": "Single calendar year row (`Jan..Dec` + compounded `YTD`) in a Monthly Returns Heatmap.",
+      "type": "object",
+      "properties": {
+        "year": {
+          "description": "Four-digit UTC calendar year.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "months_pct": {
+          "description": "Compounded monthly percentage returns (`Jan` = index `0` .. `Dec` = index `11`).",
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "ytd_pct": {
+          "description": "Compounded full-year / YTD percentage return.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "year",
+        "months_pct",
+        "ytd_pct"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "stratyx-fuzz-checks"
+description = "Deterministic adversarial and malformed wire/CSV/JSON parser fuzz checks certifying zero panics across Stratyx boundaries."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+stratyx = { workspace = true, features = ["live"] }
+stratyx-adapters = { workspace = true, features = ["all-tier1"] }
+stratyx-api.workspace = true
+stratyx-data.workspace = true
+stratyx-wire.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,63 @@
+[package]
+name = "stratyx"
+description = "Institutional algorithmic trading, market microstructure, optimal execution, market making, TCA, and quantitative alpha engine in Rust."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["live", "io", "parallel", "parquet", "onnx"]
+io = []
+parallel = ["stratyx-sim/parallel", "stratyx-api/parallel"]
+parquet = ["stratyx-data/parquet", "stratyx-api/parquet"]
+onnx = ["stratyx-signals/onnx"]
+live = [
+    "dep:stratyx-live",
+    "dep:stratyx-adapters",
+    "stratyx-adapters/all-tier1",
+    "stratyx-adapters/net",
+]
+schema = [
+    "stratyx-api/schema",
+    "stratyx-core/schema",
+    "stratyx-book/schema",
+    "stratyx-data/schema",
+    "stratyx-signals/schema",
+    "stratyx-execution/schema",
+    "stratyx-oms/schema",
+    "stratyx-strategy/schema",
+    "stratyx-sim/schema",
+    "stratyx-analytics/schema",
+    "stratyx-reports/schema",
+    "stratyx-wire/schema",
+]
+
+[dependencies]
+serde_json.workspace = true
+stratyx-analytics.workspace = true
+stratyx-api.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+stratyx-data.workspace = true
+stratyx-execution.workspace = true
+stratyx-oms.workspace = true
+stratyx-reports.workspace = true
+stratyx-signals.workspace = true
+stratyx-sim.workspace = true
+stratyx-strategy.workspace = true
+stratyx-wire.workspace = true
+stratyx-live = { workspace = true, optional = true }
+stratyx-adapters = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[[example]]
+name = "live_paper_oems"
+required-features = ["live"]

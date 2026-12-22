@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExecMethod",
+  "description": "Declarative agency execution algorithm (`\"type\"`-tagged `snake_case` JSON).",
+  "oneOf": [
+    {
+      "description": "Time-Weighted Average Price (`TWAP`) uniform constant-rate liquidation.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "twap"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "description": "Historical U-shaped intraday Volume-Weighted Average Price (`VWAP`).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "vwap"
+        },
+        "u_shape_curvature": {
+          "description": "Intraday open/close U-shape volume curvature (`>= 0.0`, typical `1.2`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "u_shape_curvature"
+      ]
+    },
+    {
+      "description": "Bounded Percentage-of-Volume (`POV`) participation schedule.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "pov"
+        },
+        "target_rate": {
+          "description": "Target market volume participation rate (`(0.0, 0.5]`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "target_rate"
+      ]
+    },
+    {
+      "description": "Almgren–Chriss (2000) mean-variance optimal trajectory with optional short-term alpha tilt.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "almgren_chriss"
+        },
+        "risk_aversion_lambda": {
+          "description": "Variance risk-aversion $\\lambda > 0$.",
+          "type": "number",
+          "format": "double"
+        },
+        "alpha_drift": {
+          "description": "Expected drift per horizon unit (`0.0` for neutral benchmark).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "risk_aversion_lambda",
+        "alpha_drift"
+      ]
+    },
+    {
+      "description": "Obizhaeva–Wang (2013) transient resilience optimal schedule with endpoint block impulses.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "obizhaeva_wang"
+        },
+        "resilience_rho": {
+          "description": "Order-book exponential resilience rate $\\rho > 0$.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "type",
+        "resilience_rho"
+      ]
+    }
+  ]
+}

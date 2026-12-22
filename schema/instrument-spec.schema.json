@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InstrumentSpec",
+  "description": "Complete canonical instrument definition registered in the engine catalog.",
+  "type": "object",
+  "properties": {
+    "symbol": {
+      "description": "Instrument symbol identifier.",
+      "$ref": "#/$defs/SymbolId"
+    },
+    "venue": {
+      "description": "Primary venue identifier.",
+      "$ref": "#/$defs/VenueId"
+    },
+    "asset_class": {
+      "description": "Asset class classification.",
+      "$ref": "#/$defs/AssetClass"
+    },
+    "scale": {
+      "description": "Exact decimal tick, lot, and contract-multiplier scaling.",
+      "$ref": "#/$defs/TickScale"
+    },
+    "tick_ladder": {
+      "description": "Dynamic piecewise tick-size ladder.",
+      "$ref": "#/$defs/TickLadder"
+    },
+    "option": {
+      "description": "Optional single-option contract metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OptionContractSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "multi_leg": {
+      "description": "Optional multi-leg option combo metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MultiLegOptionSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "perpetual": {
+      "description": "Optional perpetual swap metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CryptoPerpetualSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "amm_pool": {
+      "description": "Optional on-chain AMM pool metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AmmPoolSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "symbol",
+    "venue",
+    "asset_class",
+    "scale",
+    "tick_ladder"
+  ],
+  "$defs": {
+    "SymbolId": {
+      "description": "Stack-packed 8-byte ASCII symbol identifier (`\"AAPL\"`, `\"BTCUSDT\"`, `\"ESZ6\"`).\n\nPacking up to 8 printable ASCII bytes into a big-endian `u64` preserves lexicographic ordering\nwhile allowing single-register equality, hashing, and `Copy` semantics in hot loops.\nSerializes to human-readable ASCII strings in JSON while accepting either ASCII strings or\nraw packed `u64` integers during deserialization.",
+      "type": "string"
+    },
+    "VenueId": {
+      "description": "Compact numeric execution or market-data venue identifier.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "AssetClass": {
+      "description": "High-level asset class taxonomy.",
+      "oneOf": [
+        {
+          "description": "Cash equities and exchange-traded funds.",
+          "type": "string",
+          "const": "Equity"
+        },
+        {
+          "description": "Spot commodities or digital assets.",
+          "type": "string",
+          "const": "Spot"
+        },
+        {
+          "description": "Listed dated futures contracts.",
+          "type": "string",
+          "const": "Future"
+        },
+        {
+          "description": "Foreign-exchange spot, forward, or NDF instruments.",
+          "type": "string",
+          "const": "Fx"
+        },
+        {
+          "description": "Fixed-income bonds, bills, or interest-rate swaps.",
+          "type": "string",
+          "const": "Rates"
+        },
+        {
+          "description": "Credit protection or corporate spread instruments.",
+          "type": "string",
+          "const": "Credit"
+        },
+        {
+          "description": "Single-leg listed or OTC option contracts.",
+          "type": "string",
+          "const": "Option"
+        },
+        {
+          "description": "Atomic multi-leg option combination traded on a complex order book (`COB`).",
+          "type": "string",
+          "const": "MultiLegOption"
+        },
+        {
+          "description": "Linear or inverse crypto perpetual swap with periodic funding.",
+          "type": "string",
+          "const": "CryptoPerpetual"
+        },
+        {
+          "description": "On-chain automated market maker (`AMM`) liquidity pool.",
+          "type": "string",
+          "const": "DeFiAmmPool"
+        }
+      ]
+    },
+    "TickScale": {
+      "description": "Exact decimal scaling specification mapping [`PriceTicks`] and [`LotQty`] to human units.",
+      "type": "object",
+      "properties": {
+        "tick_size": {
+          "description": "Exact minimum price increment (for example `0.01` USD or `0.5` index points).",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "lot_size": {
+          "description": "Exact minimum quantity increment (for example `1` share or `0.001` BTC).",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        },
+        "contract_multiplier": {
+          "description": "Contract value multiplier per unit quantity (`1` for spot, `50` for E-mini S&P 500).",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$"
+        }
+      },
+      "required": [
+        "tick_size",
+        "lot_size",
+        "contract_multiplier"
+      ]
+    },
+    "TickLadder": {
+      "description": "Dynamic piecewise tick-size ladder enforcing venue tick-band compliance.",
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TickRule"
+          }
+        }
+      },
+      "required": [
+        "rules"
+      ]
+    },
+    "TickRule": {
+      "description": "Piecewise price threshold rule inside a [`TickLadder`] (Reg NMS / MiFID II / HKEX / Crypto).",
+      "type": "object",
+      "properties": {
+        "lower_bound_ticks": {
+          "description": "Inclusive lower bound in base [`PriceTicks`] where this step multiple applies.",
+          "$ref": "#/$defs/PriceTicks"
+        },
+        "step_ticks": {
+          "description": "Required integer multiple of base [`PriceTicks`] inside this band (`>= 1`).",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "lower_bound_ticks",
+        "step_ticks"
+      ]
+    },
+    "PriceTicks": {
+      "description": "Signed integer price expressed in minimum instrument price increments (`ticks`).",
+      "type": "integer",
+      "format": "int64"
+    },
+    "OptionContractSpec": {
+      "description": "Specification for a single option contract.",
+      "type": "object",
+      "properties": {
+        "underlying": {
+          "description": "Underlying spot, index, or future [`SymbolId`].",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "strike_ticks": {
+          "description": "Strike expressed in underlying [`PriceTicks`].",
+          "$ref": "#/$defs/PriceTicks"
+        },
+        "expiry_ns": {
+          "description": "Expiration timestamp in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "right": {
+          "description": "Call or Put payoff right.",
+          "$ref": "#/$defs/OptionRight"
+        },
+        "settlement": {
+          "description": "Exercise and settlement style.",
+          "$ref": "#/$defs/SettlementStyle"
+        }
+      },
+      "required": [
+        "underlying",
+        "strike_ticks",
+        "expiry_ns",
+        "right",
+        "settlement"
+      ]
+    },
+    "UnixNanos": {
+      "description": "Monotonic or UNIX-epoch timestamp in integer nanoseconds (`10^-9` seconds).",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "OptionRight": {
+      "description": "Option payoff right (`Call` or `Put`).",
+      "oneOf": [
+        {
+          "description": "Right to buy the underlying at strike.",
+          "type": "string",
+          "const": "Call"
+        },
+        {
+          "description": "Right to sell the underlying at strike.",
+          "type": "string",
+          "const": "Put"
+        }
+      ]
+    },
+    "SettlementStyle": {
+      "description": "Exercise and settlement convention for derivatives.",
+      "oneOf": [
+        {
+          "description": "European exercise, cash settled.",
+          "type": "string",
+          "const": "EuropeanCash"
+        },
+        {
+          "description": "European exercise, physically delivered.",
+          "type": "string",
+          "const": "EuropeanPhysical"
+        },
+        {
+          "description": "American early exercise, physically delivered.",
+          "type": "string",
+          "const": "AmericanPhysical"
+        },
+        {
+          "description": "American early exercise, cash settled.",
+          "type": "string",
+          "const": "AmericanCash"
+        }
+      ]
+    },
+    "MultiLegOptionSpec": {
+      "description": "Multi-leg option combination (`Vertical`, `Straddle`, `IronCondor`, `Butterfly`, `RiskReversal`).",
+      "type": "object",
+      "properties": {
+        "underlying": {
+          "description": "Underlying asset shared across the structure.",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "legs": {
+          "description": "Atomic legs (between 2 and 8 legs).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OptionLeg"
+          }
+        }
+      },
+      "required": [
+        "underlying",
+        "legs"
+      ]
+    },
+    "OptionLeg": {
+      "description": "Single constituent leg inside an atomic [`MultiLegOptionSpec`].",
+      "type": "object",
+      "properties": {
+        "leg_symbol": {
+          "description": "Constituent option symbol.",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "side": {
+          "description": "Direction of this leg when buying one unit of the combo.",
+          "$ref": "#/$defs/Side"
+        },
+        "ratio": {
+          "description": "Positive integer leg ratio (`1` for verticals/condors, `2` for `1x2` butterflies/ratios).",
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "leg_symbol",
+        "side",
+        "ratio"
+      ]
+    },
+    "Side": {
+      "description": "Order or trade direction (`Buy` / `Sell`).",
+      "oneOf": [
+        {
+          "description": "Bid / buy direction (`+1` signed quantity sign).",
+          "type": "string",
+          "const": "Buy"
+        },
+        {
+          "description": "Ask / sell direction (`-1` signed quantity sign).",
+          "type": "string",
+          "const": "Sell"
+        }
+      ]
+    },
+    "CryptoPerpetualSpec": {
+      "description": "Linear or inverse perpetual swap specification.",
+      "type": "object",
+      "properties": {
+        "index_symbol": {
+          "description": "Underlying spot index symbol.",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "is_inverse": {
+          "description": "`true` for inverse coin-margined contracts; `false` for linear quote-margined contracts.",
+          "type": "boolean"
+        },
+        "funding_interval_ns": {
+          "description": "Funding settlement interval in nanoseconds (for example `8 * 3600 * 1e9`).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "maintenance_margin_bps": {
+          "description": "Maintenance margin requirement in tenths-of-bps.",
+          "$ref": "#/$defs/Bps"
+        }
+      },
+      "required": [
+        "index_symbol",
+        "is_inverse",
+        "funding_interval_ns",
+        "maintenance_margin_bps"
+      ]
+    },
+    "Bps": {
+      "description": "Signed fee, spread, or collar threshold in tenths of a basis point (`10 = 1.0 bps`).",
+      "type": "integer",
+      "format": "int32"
+    },
+    "AmmPoolSpec": {
+      "description": "On-chain Automated Market Maker pool specification.",
+      "type": "object",
+      "properties": {
+        "token0": {
+          "description": "Base token symbol (`token0`).",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "token1": {
+          "description": "Quote token symbol (`token1`).",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "curve": {
+          "description": "Curve invariant kind.",
+          "$ref": "#/$defs/AmmCurveKind"
+        },
+        "swap_fee_bps": {
+          "description": "Swap fee tier in tenths-of-bps (`300 = 30.0 bps = 0.30%`).",
+          "$ref": "#/$defs/Bps"
+        },
+        "tick_spacing": {
+          "description": "Discrete tick spacing (`1`, `10`, `60`, `200`).",
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "token0",
+        "token1",
+        "curve",
+        "swap_fee_bps",
+        "tick_spacing"
+      ]
+    },
+    "AmmCurveKind": {
+      "description": "Invariant curve family for decentralized AMM pools.",
+      "oneOf": [
+        {
+          "description": "Constant-product $x \\cdot y = k$ (`Uniswap v2`).",
+          "type": "string",
+          "const": "ConstantProductV2"
+        },
+        {
+          "description": "Concentrated liquidity across discrete tick ranges (`Uniswap v3`).",
+          "type": "string",
+          "const": "ConcentratedLiquidityV3"
+        },
+        {
+          "description": "Concentrated liquidity with programmable pool hooks (`Uniswap v4`).",
+          "type": "string",
+          "const": "HookedConcentratedV4"
+        }
+      ]
+    }
+  }
+}

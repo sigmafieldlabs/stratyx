@@ -1,0 +1,29 @@
+[package]
+name = "stratyx-analytics"
+description = "Pre/post-trade Perold TCA, O(1) streaming markout wheels, venue scorecards, IC/RankIC decay, Purged K-Fold CV, and PSR/DSR/CSCV-PBO analytics for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = ["dep:schemars", "stratyx-core/schema", "stratyx-data/schema"]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+stratyx-core.workspace = true
+stratyx-data.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

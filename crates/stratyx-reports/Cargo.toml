@@ -1,0 +1,27 @@
+[package]
+name = "stratyx-reports"
+description = "Deterministic 80-column desk blotters and self-contained zero-CDN light/dark inline-SVG HTML5 tearsheets for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = ["dep:schemars", "stratyx-analytics/schema"]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+sha2.workspace = true
+stratyx-analytics.workspace = true
+stratyx-core.workspace = true
+schemars = { workspace = true, optional = true }
+
+[lints]
+workspace = true

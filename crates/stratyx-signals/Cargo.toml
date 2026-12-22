@@ -1,0 +1,29 @@
+[package]
+name = "stratyx-signals"
+description = "Streaming O(1) microstructure (OFI, Hawkes, VPIN), irregular-time technicals, Joseph-form Kalman/OU stat-arb, and WASM-safe ML inference traits for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+onnx = ["dep:tract-onnx"]
+schema = ["dep:schemars", "stratyx-core/schema", "stratyx-book/schema"]
+
+[dependencies]
+libm.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+tract-onnx = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+
+[lints]
+workspace = true

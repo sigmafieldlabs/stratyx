@@ -1,0 +1,20 @@
+[package]
+name = "stratyx-codegen"
+description = "Generate Stratyx JSON Schemas from Rust domain types."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+schemars.workspace = true
+serde_json.workspace = true
+stratyx-analytics = { workspace = true, features = ["schema"] }
+stratyx-api = { workspace = true, features = ["schema"] }
+stratyx-core = { workspace = true, features = ["schema"] }
+stratyx-reports = { workspace = true, features = ["schema"] }
+
+[lints]
+workspace = true

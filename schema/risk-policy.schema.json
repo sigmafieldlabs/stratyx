@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RiskPolicy",
+  "description": "Unified pre-trade risk & regulatory compliance specification for backtest, paper, and live runs.",
+  "type": "object",
+  "properties": {
+    "max_order_lots": {
+      "description": "Maximum single child-order size in lots.",
+      "type": "integer",
+      "format": "int64",
+      "default": 5000
+    },
+    "max_position_lots": {
+      "description": "Maximum worst-case `|net_position + pending_open|` exposure in lots.",
+      "type": "integer",
+      "format": "int64",
+      "default": 25000
+    },
+    "price_collar_whole_bps": {
+      "description": "Maximum fat-finger limit-price deviation from reference mid in whole basis points.",
+      "type": "integer",
+      "format": "int32",
+      "default": 150
+    },
+    "max_drawdown_cash": {
+      "description": "Maximum intraday drawdown loss in quote currency before kill-switch trip.",
+      "type": "number",
+      "format": "double",
+      "default": 100000.0
+    },
+    "max_otr": {
+      "description": "MiFID II RTS 9 maximum smoothed Order-to-Trade Ratio (`orders / (fills + 1)`).",
+      "type": "number",
+      "format": "double",
+      "default": 20.0
+    },
+    "otr_grace_orders": {
+      "description": "Initial OTR grace message allowance prior to ratio enforcement.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0,
+      "default": 25
+    },
+    "duplicate_window_ns": {
+      "description": "Duplicate runaway-loop sliding window in nanoseconds.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0,
+      "default": 10000000
+    },
+    "max_identical_orders": {
+      "description": "Maximum identical orders permitted within `duplicate_window_ns`.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0,
+      "default": 4
+    }
+  }
+}

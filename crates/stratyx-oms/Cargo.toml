@@ -1,0 +1,29 @@
+[package]
+name = "stratyx-oms"
+description = "Deterministic order-lifecycle state machine, multi-asset/Greeks position ledger, and sub-30ns SEC Rule 15c3-5 pre-trade risk firewall for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = ["dep:schemars", "stratyx-core/schema", "stratyx-book/schema"]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

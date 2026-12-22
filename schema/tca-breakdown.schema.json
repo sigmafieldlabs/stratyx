@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ImplementationShortfallBreakdown",
+  "description": "Exact telescoping Perold (1988) Implementation Shortfall breakdown in quote currency and bps.",
+  "type": "object",
+  "properties": {
+    "delay_cost_cash": {
+      "description": "Slippage incurred between decision price $P_d$ and desk/algo arrival price $P_0$ on filled qty.",
+      "type": "number",
+      "format": "double"
+    },
+    "execution_impact_cash": {
+      "description": "Market impact and spread cost between arrival price $P_0$ and average fill price $\\bar{P}_{\\text{exec}}$.",
+      "type": "number",
+      "format": "double"
+    },
+    "opportunity_cost_cash": {
+      "description": "Unfilled residual opportunity cost $(Q - Q_{\\text{exec}})(P_{\\text{end}} - P_d)$ (signed by side).",
+      "type": "number",
+      "format": "double"
+    },
+    "explicit_fees_cash": {
+      "description": "Explicit brokerage commissions + exchange fees minus maker/inverted rebates.",
+      "type": "number",
+      "format": "double"
+    },
+    "total_shortfall_cash": {
+      "description": "Total Implementation Shortfall (`delay + execution_impact + opportunity + explicit_fees`).",
+      "type": "number",
+      "format": "double"
+    },
+    "total_shortfall_bps": {
+      "description": "Total Implementation Shortfall normalized by decision notional $Q \\cdot P_d$ in basis points.",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "required": [
+    "delay_cost_cash",
+    "execution_impact_cash",
+    "opportunity_cost_cash",
+    "explicit_fees_cash",
+    "total_shortfall_cash",
+    "total_shortfall_bps"
+  ]
+}

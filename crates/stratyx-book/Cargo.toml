@@ -1,0 +1,33 @@
+[package]
+name = "stratyx-book"
+description = "Zero-allocation L2/L3 order books, FIFO and Pro-Rata matching specifications, Stoikov microprice, and DeFi concentrated-liquidity AMM curves for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = ["dep:schemars", "stratyx-core/schema"]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+stratyx-core.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "orderbook"
+harness = false
+
+[lints]
+workspace = true

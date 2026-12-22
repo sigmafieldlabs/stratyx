@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CscvPboResult",
+  "description": "Output of Bailey, Borwein, López de Prado & Zhu (2017) Combinatorially Symmetric\nCross-Validation (`CSCV`) Probability of Backtest Overfitting (`PBO`).",
+  "type": "object",
+  "properties": {
+    "pbo": {
+      "description": "Probability of Backtest Overfitting $\\text{PBO} = P(\\lambda < 0) \\in [0, 1]$.",
+      "type": "number",
+      "format": "double"
+    },
+    "mean_oos_relative_rank": {
+      "description": "Mean out-of-sample relative rank $\\bar{\\omega} \\in (0, 1)$ of in-sample optimal trials.",
+      "type": "number",
+      "format": "double"
+    },
+    "mean_logit": {
+      "description": "Mean logit $\\lambda = \\ln(\\bar{\\omega} / (1 - \\bar{\\omega}))$.",
+      "type": "number",
+      "format": "double"
+    },
+    "combinations_evaluated": {
+      "description": "Number of combinatorially symmetric train/test partitions evaluated $\\binom{S}{S/2}$.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "pbo",
+    "mean_oos_relative_rank",
+    "mean_logit",
+    "combinations_evaluated"
+  ]
+}

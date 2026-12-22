@@ -1,0 +1,36 @@
+[package]
+name = "stratyx-strategy"
+description = "Unified backtest/paper/live Strategy traits, AS/GLFT market making, SVI/Black-76 Options chain auto-quoting, Crypto Perp & DeFi AMM LP strategies, Stat-Arb, and RL safety shields for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+schema = [
+    "dep:schemars",
+    "stratyx-core/schema",
+    "stratyx-book/schema",
+    "stratyx-data/schema",
+    "stratyx-oms/schema",
+    "stratyx-signals/schema",
+]
+
+[dependencies]
+libm.workspace = true
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+stratyx-data.workspace = true
+stratyx-oms.workspace = true
+stratyx-signals.workspace = true
+schemars = { workspace = true, optional = true }
+
+[lints]
+workspace = true

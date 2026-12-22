@@ -1,0 +1,42 @@
+[package]
+name = "stratyx-data"
+description = "Information-driven and time bars, point-in-time fundamentals, corporate actions, option chains, continuous futures stitchers, and CSV/DBN codecs for Stratyx."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+parquet = [
+    "dep:arrow-array",
+    "dep:arrow-schema",
+    "dep:bytes",
+    "dep:parquet",
+    "dep:zstd",
+]
+schema = ["dep:schemars", "stratyx-core/schema", "stratyx-book/schema"]
+
+[dependencies]
+csv.workspace = true
+libm.workspace = true
+serde.workspace = true
+stratyx-book.workspace = true
+stratyx-core.workspace = true
+arrow-array = { workspace = true, optional = true }
+arrow-schema = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+parquet = { workspace = true, optional = true }
+zstd = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

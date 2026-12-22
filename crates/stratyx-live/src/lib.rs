@@ -22,7 +22,10 @@ pub use recovery::{
     SequenceDecision, SequenceGapDetector, SnapshotDeltaSynchronizer, SnapshotSyncState,
 };
 pub use router::ExchangeRouter;
-pub use session::{LiveEngineRunner, LiveSessionConfig, LiveStepSummary};
+pub use session::{
+    LiveEngineRunner, LiveSessionConfig, LiveStepSummary, LiveStrategySession,
+    LiveStrategyStepReport, LiveTelemetrySnapshot,
+};
 
 #[cfg(test)]
 mod tests {
@@ -227,6 +230,103 @@ mod tests {
             )?),
         );
         assert_eq!(router.venue_count(), 2);
+        Ok(())
+    }
+
+    struct LiveTouchTaker;
+
+    impl stratyx_strategy::Strategy for LiveTouchTaker {
+        fn on_book_top<C: stratyx_strategy::StrategyContext>(
+            &mut self,
+            ctx: &mut C,
+            symbol: SymbolId,
+            bbo: stratyx_book::TopOfBook,
+        ) {
+            if ctx.position_lots(symbol).0 == 0 {
+                ctx.submit_command(stratyx_strategy::OrderCommand::Submit {
+                    venue: VenueId(201),
+                    symbol,
+                    side: Side::Buy,
+                    order_type: OrderType::Limit {
+                        limit_price: bbo.ask.price,
+                    },
+                    qty: LotQty(3),
+                    tif: TimeInForce::Gtc,
+                    flags: OrderFlags::default(),
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn closed_loop_live_strategy_session_drives_strategy_over_paper_venue() -> Result<()> {
+        let sym = SymbolId::new("AAPL")?;
+        let ts = EventTimestamps {
+            ts_event: UnixNanos(1_000),
+            ts_wire: UnixNanos(1_000),
+            ts_local: UnixNanos(1_000),
+        };
+        let mut feed = PaperVenueGateway::new(VenueId(201), sym, MatchingAlgorithm::PriceTimeFifo)?;
+        let mut exec = PaperVenueGateway::new(VenueId(201), sym, MatchingAlgorithm::PriceTimeFifo)?;
+        for gw in [&mut feed, &mut exec] {
+            gw.push_market_event(
+                BookEvent::AddOrder {
+                    symbol: sym,
+                    order_id: VenueOrderId(1),
+                    side: Side::Buy,
+                    price: PriceTicks(18_500),
+                    qty: LotQty(20),
+                    timestamps: ts,
+                },
+                UnixNanos(1_000),
+            )?;
+            gw.push_market_event(
+                BookEvent::AddOrder {
+                    symbol: sym,
+                    order_id: VenueOrderId(2),
+                    side: Side::Sell,
+                    price: PriceTicks(18_505),
+                    qty: LotQty(20),
+                    timestamps: ts,
+                },
+                UnixNanos(1_000),
+            )?;
+        }
+        let cfg = LiveSessionConfig {
+            initial_cash: 250_000.0,
+            lot_method: LotAccountingMethod::Fifo,
+            tick_scale: TickScale::standard_decimals(2)?,
+            risk_limits: PreTradeRiskLimits {
+                max_order_qty: LotQty(50),
+                max_position_qty: LotQty(200),
+                price_collar_bps: Bps::from_whole_bps(300),
+                max_drawdown_cash: 25_000.0,
+            },
+            max_otr: 20.0,
+            otr_grace_orders: 10,
+            loop_window_ns: 1_000_000,
+            max_identical_orders_in_window: 3,
+            rate_limit_burst: 50.0,
+            rate_limit_per_sec: 100.0,
+        };
+        let mut session = crate::LiveStrategySession::new(
+            StrategyId(9),
+            AccountId(1),
+            LiveTouchTaker,
+            feed,
+            exec,
+            cfg,
+            UnixNanos(0),
+        )?;
+        session.start(&[sym], UnixNanos(500))?;
+        let r1 = session.step_once(UnixNanos(2_000))?;
+        assert!(r1.orders_dispatched >= 1);
+        let r2 = session.step_once(UnixNanos(3_000))?;
+        assert!(r2.execution_reports_processed >= 1);
+        let snap = session.telemetry_snapshot(UnixNanos(3_500));
+        assert_eq!(snap.positions_lots.get("AAPL").copied(), Some(3));
+        let _ = session.emergency_kill_and_stop(UnixNanos(4_000))?;
+        assert!(session.telemetry_snapshot(UnixNanos(4_100)).kill_switch_tripped);
         Ok(())
     }
 }

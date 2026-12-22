@@ -19,10 +19,10 @@ use ::stratyx::{
     oms::OrderType,
     render_tearsheet_from_json,
     signals::{fit_hawkes_mle, fit_johansen_cointegration},
-    sim::ValidationSplitMode,
+    sim::{MftSimulationConfig, MultiAssetEventSimulator, ValidationSplitMode},
     strategy::{
         OrderCommand, Strategy as EngineStrategy, StrategyContext, SviSmileSurface,
-        VolSurfaceSource, american_baw_price,
+        VolSurfaceSource, american_baw_price, canonical_strategy_templates,
     },
     version as core_version,
 };
@@ -929,6 +929,286 @@ fn render_tearsheet(py: Python<'_>, summary_json: &str) -> PyResult<PyReport> {
     })
 }
 
+#[pyfunction]
+fn list_strategy_templates_json() -> PyResult<String> {
+    let tpls = canonical_strategy_templates();
+    to_json_err(&tpls)
+}
+
+#[pyclass(name = "BarEvent")]
+#[derive(Clone)]
+struct PyBarEvent {
+    #[pyo3(get)]
+    symbol: String,
+    #[pyo3(get)]
+    open_ns: u64,
+    #[pyo3(get)]
+    close_ns: u64,
+    #[pyo3(get)]
+    open: f64,
+    #[pyo3(get)]
+    high: f64,
+    #[pyo3(get)]
+    low: f64,
+    #[pyo3(get)]
+    close: f64,
+    #[pyo3(get)]
+    volume: i64,
+}
+
+#[pyclass(name = "MftContext")]
+struct PyMftContext {
+    price_scale: f64,
+    now_ns: u64,
+    cash_balance: f64,
+    positions: std::collections::BTreeMap<String, i64>,
+    emitted: Vec<OrderCommand>,
+}
+
+#[pymethods]
+impl PyMftContext {
+    #[getter]
+    fn now_ns(&self) -> u64 {
+        self.now_ns
+    }
+
+    #[getter]
+    fn cash_balance(&self) -> f64 {
+        self.cash_balance
+    }
+
+    fn position_lots(&self, symbol: &str) -> i64 {
+        self.positions.get(symbol).copied().unwrap_or(0)
+    }
+
+    fn buy_market(&mut self, symbol: &str, qty: i64) -> PyResult<()> {
+        let sym = SymbolId::new(symbol).map_err(to_py_err)?;
+        if qty > 0 {
+            self.emitted.push(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: sym,
+                side: Side::Buy,
+                order_type: OrderType::Market,
+                qty: LotQty(qty),
+                tif: TimeInForce::Ioc,
+                flags: OrderFlags::default(),
+            });
+        }
+        Ok(())
+    }
+
+    fn sell_market(&mut self, symbol: &str, qty: i64) -> PyResult<()> {
+        let sym = SymbolId::new(symbol).map_err(to_py_err)?;
+        if qty > 0 {
+            self.emitted.push(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: sym,
+                side: Side::Sell,
+                order_type: OrderType::Market,
+                qty: LotQty(qty),
+                tif: TimeInForce::Ioc,
+                flags: OrderFlags::default(),
+            });
+        }
+        Ok(())
+    }
+
+    fn buy_limit(&mut self, symbol: &str, price: f64, qty: i64) -> PyResult<()> {
+        let sym = SymbolId::new(symbol).map_err(to_py_err)?;
+        if qty > 0 && price.is_finite() && price > 0.0 {
+            let ticks = (price * self.price_scale).round() as i64;
+            self.emitted.push(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: sym,
+                side: Side::Buy,
+                order_type: OrderType::Limit {
+                    limit_price: PriceTicks(ticks.max(1)),
+                },
+                qty: LotQty(qty),
+                tif: TimeInForce::Gtc,
+                flags: OrderFlags::default(),
+            });
+        }
+        Ok(())
+    }
+
+    fn sell_limit(&mut self, symbol: &str, price: f64, qty: i64) -> PyResult<()> {
+        let sym = SymbolId::new(symbol).map_err(to_py_err)?;
+        if qty > 0 && price.is_finite() && price > 0.0 {
+            let ticks = (price * self.price_scale).round() as i64;
+            self.emitted.push(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: sym,
+                side: Side::Sell,
+                order_type: OrderType::Limit {
+                    limit_price: PriceTicks(ticks.max(1)),
+                },
+                qty: LotQty(qty),
+                tif: TimeInForce::Gtc,
+                flags: OrderFlags::default(),
+            });
+        }
+        Ok(())
+    }
+
+    fn submit_bracket(
+        &mut self,
+        symbol: &str,
+        side: &str,
+        take_profit: f64,
+        stop_loss: f64,
+        qty: i64,
+    ) -> PyResult<()> {
+        let sym = SymbolId::new(symbol).map_err(to_py_err)?;
+        let entry_side = if side.eq_ignore_ascii_case("sell") {
+            Side::Sell
+        } else {
+            Side::Buy
+        };
+        if qty > 0 {
+            self.emitted.push(OrderCommand::SubmitBracket {
+                venue: VenueId(1),
+                symbol: sym,
+                entry_side,
+                entry_limit_price: None,
+                take_profit_price: PriceTicks(((take_profit * self.price_scale).round() as i64).max(1)),
+                stop_loss_price: PriceTicks(((stop_loss * self.price_scale).round() as i64).max(1)),
+                qty: LotQty(qty),
+            });
+        }
+        Ok(())
+    }
+
+    fn cancel_all(&mut self, symbol: Option<&str>) -> PyResult<()> {
+        let sym = match symbol {
+            Some(s) => Some(SymbolId::new(s).map_err(to_py_err)?),
+            None => None,
+        };
+        self.emitted.push(OrderCommand::CancelAll { symbol: sym });
+        Ok(())
+    }
+}
+
+struct PyMftStrategyAdapter<'py> {
+    py: Python<'py>,
+    handler: Bound<'py, PyAny>,
+    price_scale: f64,
+    known_symbols: Vec<SymbolId>,
+    callback_err: Option<PyErr>,
+}
+
+impl EngineStrategy for PyMftStrategyAdapter<'_> {
+    fn on_start<C: StrategyContext>(&mut self, ctx: &mut C) {
+        if self.callback_err.is_none() && self.handler.hasattr("on_start").unwrap_or(false) {
+            if let Ok(py_ctx) = Py::new(
+                self.py,
+                PyMftContext {
+                    price_scale: self.price_scale,
+                    now_ns: ctx.now_ns().0,
+                    cash_balance: ctx.cash_balance(),
+                    positions: std::collections::BTreeMap::new(),
+                    emitted: Vec::new(),
+                },
+            ) {
+                if let Err(e) = self.handler.call_method1("on_start", (py_ctx.bind(self.py),)) {
+                    self.callback_err = Some(e);
+                    return;
+                }
+                let cmds = std::mem::take(&mut py_ctx.borrow_mut(self.py).emitted);
+                for c in cmds {
+                    ctx.submit_command(c);
+                }
+            }
+        }
+    }
+
+    fn on_bar<C: StrategyContext>(&mut self, ctx: &mut C, bar: &::stratyx::data::Bar) {
+        if self.callback_err.is_some() {
+            return;
+        }
+        let ps = self.price_scale.max(1e-9);
+        let mut pos_map = std::collections::BTreeMap::new();
+        for &s in &self.known_symbols {
+            pos_map.insert(s.to_string(), ctx.position_lots(s).0);
+        }
+        let py_bar = PyBarEvent {
+            symbol: bar.symbol.to_string(),
+            open_ns: bar.open_ns.0,
+            close_ns: bar.close_ns.0,
+            open: (bar.open.0 as f64) / ps,
+            high: (bar.high.0 as f64) / ps,
+            low: (bar.low.0 as f64) / ps,
+            close: (bar.close.0 as f64) / ps,
+            volume: bar.volume.0,
+        };
+        let py_ctx = match Py::new(
+            self.py,
+            PyMftContext {
+                price_scale: self.price_scale,
+                now_ns: ctx.now_ns().0,
+                cash_balance: ctx.cash_balance(),
+                positions: pos_map,
+                emitted: Vec::new(),
+            },
+        ) {
+            Ok(c) => c,
+            Err(e) => {
+                self.callback_err = Some(e);
+                return;
+            }
+        };
+        let res = if self.handler.hasattr("on_bar").unwrap_or(false) {
+            self.handler
+                .call_method1("on_bar", (py_ctx.bind(self.py), py_bar))
+        } else {
+            self.handler.call1((py_ctx.bind(self.py), py_bar))
+        };
+        if let Err(e) = res {
+            self.callback_err = Some(e);
+            return;
+        }
+        let cmds = std::mem::take(&mut py_ctx.borrow_mut(self.py).emitted);
+        for c in cmds {
+            ctx.submit_command(c);
+        }
+    }
+}
+
+#[pyfunction]
+#[pyo3(signature = (bars_csv, handler, initial_cash=1_000_000.0, price_scale=100.0))]
+fn run_mft_bars_backtest_json(
+    py: Python<'_>,
+    bars_csv: &str,
+    handler: Bound<'_, PyAny>,
+    initial_cash: f64,
+    price_scale: f64,
+) -> PyResult<String> {
+    let bars = ::stratyx::data::parse_bars_csv(bars_csv, price_scale).map_err(to_py_err)?;
+    let mut syms = Vec::new();
+    for b in &bars {
+        if !syms.contains(&b.symbol) {
+            syms.push(b.symbol);
+        }
+    }
+    let cfg = MftSimulationConfig {
+        initial_cash,
+        ..MftSimulationConfig::default()
+    };
+    let sim = MultiAssetEventSimulator::new(cfg, 2).map_err(to_py_err)?;
+    let mut strat = PyMftStrategyAdapter {
+        py,
+        handler,
+        price_scale,
+        known_symbols: syms,
+        callback_err: None,
+    };
+    let out = sim.run(&mut strat, &bars, &[], &[]).map_err(to_py_err)?;
+    if let Some(err) = strat.callback_err {
+        return Err(err);
+    }
+    to_json_err(&out)
+}
+
 #[pyclass(name = "Bbo")]
 #[derive(Clone)]
 struct PyBbo {
@@ -1169,6 +1449,8 @@ impl EngineStrategy for PyCallbackStrategy<'_> {
 #[pymodule]
 fn stratyx(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBbo>()?;
+    m.add_class::<PyBarEvent>()?;
+    m.add_class::<PyMftContext>()?;
     m.add_class::<PyReplayContext>()?;
     m.add_class::<PyReport>()?;
     m.add_class::<PyFeed>()?;
@@ -1194,5 +1476,7 @@ fn stratyx(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(calibrate_svi_smile_vols, m)?)?;
     m.add_function(wrap_pyfunction!(portfolio_risk_metrics_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_tearsheet, m)?)?;
+    m.add_function(wrap_pyfunction!(list_strategy_templates_json, m)?)?;
+    m.add_function(wrap_pyfunction!(run_mft_bars_backtest_json, m)?)?;
     Ok(())
 }

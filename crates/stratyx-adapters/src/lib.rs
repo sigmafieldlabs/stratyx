@@ -137,7 +137,12 @@ pub fn enabled_tier1_adapters() -> Vec<AdapterDescriptor> {
         build_descriptor(
             "databento",
             "Databento (DBN L1/L2/L3 Historical & Live)",
-            &[AssetClass::Equity, AssetClass::Future, AssetClass::Option],
+            &[
+                AssetClass::Equity,
+                AssetClass::Future,
+                AssetClass::Option,
+                AssetClass::Commodity,
+            ],
             VenueCapabilities {
                 venue_id: VenueId(101),
                 supports_amend: false,
@@ -172,6 +177,8 @@ pub fn enabled_tier1_adapters() -> Vec<AdapterDescriptor> {
                 AssetClass::MultiLegOption,
                 AssetClass::Fx,
                 AssetClass::Rates,
+                AssetClass::Credit,
+                AssetClass::Commodity,
             ],
             VenueCapabilities {
                 venue_id: VenueId(103),
@@ -255,6 +262,7 @@ pub fn enabled_tier1_adapters() -> Vec<AdapterDescriptor> {
                 AssetClass::Fx,
                 AssetClass::Rates,
                 AssetClass::Credit,
+                AssetClass::Commodity,
             ],
             VenueCapabilities {
                 venue_id: VenueId(401),

@@ -416,3 +416,230 @@ pub fn eth_usdc_amm_pool() -> Result<ConcentratedAmmPool> {
     pool.mint_range(79_500, 83_500, 400_000.0)?;
     Ok(pool)
 }
+
+/// Active `BTCUSDT` Perpetual Futures Level-3 Market-By-Order (`MBO`) session (`~520` events around
+/// `$68,450.00`) for 24/7 crypto CLOB market-making, queue-depletion, and funding-rate research.
+///
+/// # Errors
+///
+/// Propagates CSV validation errors.
+pub fn l3_crypto_perp_feed() -> Result<Feed> {
+    let mut csv = String::with_capacity(34_000);
+    csv.push_str("ts_ns,action,symbol,order_id,side,price,qty\n");
+    let mut ts = 1_792_100_000_000_000_000_u64;
+    let mut next_oid = 5_000_u64;
+    let mut mid_ticks = 684_500_i64; // $68,450.0 (price_scale = 10.0 -> $0.10 ticks)
+
+    for lvl in 0..3_i64 {
+        let b_px = (mid_ticks - 2 - lvl) as f64 / 10.0;
+        let a_px = (mid_ticks + 2 + lvl) as f64 / 10.0;
+        let qty = 45 + lvl * 25;
+        let _ = writeln!(csv, "{ts},add,BTCUSDT,{next_oid},Buy,{b_px:.1},{qty}");
+        next_oid += 1;
+        ts += 1_500_000;
+        let _ = writeln!(csv, "{ts},add,BTCUSDT,{next_oid},Sell,{a_px:.1},{qty}");
+        next_oid += 1;
+        ts += 1_500_000;
+    }
+
+    for cyc in 0..85_u64 {
+        let cf = cyc as f64;
+        let drift = (5.0 * libm::sin(cf * 0.28) + 2.5 * libm::cos(cf * 0.61)).round() as i64;
+        mid_ticks = (684_500 + drift).clamp(684_380, 684_620);
+        let bid_t = mid_ticks - 2;
+        let ask_t = mid_ticks + 2;
+        let bid_id = next_oid;
+        let ask_id = next_oid + 1;
+        next_oid += 2;
+        let depth = 35 + ((cyc * 13) % 30);
+
+        ts += 15_000_000;
+        let _ = writeln!(
+            csv,
+            "{ts},add,BTCUSDT,{bid_id},Buy,{:.1},{depth}",
+            (bid_t as f64) / 10.0
+        );
+        ts += 10_000_000;
+        let _ = writeln!(
+            csv,
+            "{ts},add,BTCUSDT,{ask_id},Sell,{:.1},{depth}",
+            (ask_t as f64) / 10.0
+        );
+        let sweep = depth + 45 + ((cyc * 11) % 35);
+        ts += 20_000_000;
+        if cyc % 2 == 0 {
+            let _ = writeln!(
+                csv,
+                "{ts},execute,BTCUSDT,{bid_id},Sell,{:.1},{sweep}",
+                (bid_t as f64) / 10.0
+            );
+        } else {
+            let _ = writeln!(
+                csv,
+                "{ts},execute,BTCUSDT,{ask_id},Buy,{:.1},{sweep}",
+                (ask_t as f64) / 10.0
+            );
+        }
+    }
+    Feed::from_l3_csv(&csv, 10.0)
+}
+
+/// Active `EURUSD` Institutional FX ECN Level-3 session (`0.1`-pip `$0.00001` ticks around `1.08450`).
+///
+/// # Errors
+///
+/// Propagates CSV validation errors.
+pub fn l3_fx_spot_feed() -> Result<Feed> {
+    let mut csv = String::with_capacity(28_000);
+    csv.push_str("ts_ns,action,symbol,order_id,side,price,qty\n");
+    let mut ts = 1_792_120_000_000_000_000_u64;
+    let mut next_oid = 9_000_u64;
+    for cyc in 0..75_u64 {
+        let wave = (4.0 * libm::sin((cyc as f64) * 0.25)).round() as i64;
+        let mid_pips = (108_450 + wave).clamp(108_420, 108_480);
+        let bid_p = mid_pips - 1;
+        let ask_p = mid_pips + 1;
+        let bid_id = next_oid;
+        let ask_id = next_oid + 1;
+        next_oid += 2;
+        ts += 12_000_000;
+        let _ = writeln!(
+            csv,
+            "{ts},add,EURUSD,{bid_id},Buy,{:.5},50",
+            (bid_p as f64) / 100_000.0
+        );
+        ts += 8_000_000;
+        let _ = writeln!(
+            csv,
+            "{ts},add,EURUSD,{ask_id},Sell,{:.5},50",
+            (ask_p as f64) / 100_000.0
+        );
+        ts += 15_000_000;
+        if cyc % 2 == 0 {
+            let _ = writeln!(
+                csv,
+                "{ts},execute,EURUSD,{bid_id},Sell,{:.5},85",
+                (bid_p as f64) / 100_000.0
+            );
+        } else {
+            let _ = writeln!(
+                csv,
+                "{ts},execute,EURUSD,{ask_id},Buy,{:.5},85",
+                (ask_p as f64) / 100_000.0
+            );
+        }
+    }
+    Feed::from_l3_csv(&csv, 100_000.0)
+}
+
+/// Multi-Product CTA Futures [`Universe`] spanning Equity Index (`ES`), 10Y Treasury (`ZN`),
+/// Euro FX (`E6`), COMEX Gold (`GC`), and WTI Crude (`CL`) across 3 years of daily bars (`~780` days).
+///
+/// # Errors
+///
+/// Propagates universe validation errors.
+pub fn multi_asset_macro_futures_universe() -> Result<Universe> {
+    let start_ns = 1_704_187_800_000_000_000_u64; // 2024-01-02T09:30:00Z
+    let day_ns = 86_400_000_000_000_u64;
+    let specs: [(&str, f64, f64, f64); 5] = [
+        ("ES", 4780.0, 0.00045, 0.0095),
+        ("ZN", 112.50, 0.00010, 0.0042),
+        ("E6", 109.20, 0.00008, 0.0048),
+        ("GC", 2065.0, 0.00048, 0.0082),
+        ("CL", 73.50, 0.00022, 0.0155),
+    ];
+    let mut px = [4780.0_f64, 112.50, 109.20, 2065.0, 73.50];
+    let mut csv = String::with_capacity(5 * 800 * 68);
+    csv.push_str("symbol,open_ns,close_ns,open,high,low,close,volume\n");
+    let mut lcg: u64 = 0x517C_C1B7_2722_0A95;
+
+    for cal in 0..1_095_u64 {
+        if (1 + cal) % 7 >= 5 {
+            continue;
+        }
+        let open_ns = start_ns + cal * day_ns;
+        let close_ns = open_ns + 28_800_000_000_000;
+        let cyc = libm::sin((cal as f64) * 0.032);
+        for (i, &(sym, _p0, drift, vol)) in specs.iter().enumerate() {
+            lcg = lcg
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            let z = (((lcg >> 11) as f64) / ((1_u64 << 53) as f64) - 0.5) * 2.4;
+            let macro_tilt = if i == 1 { -0.4 * cyc * vol } else { 0.35 * cyc * vol };
+            let r = drift + macro_tilt + vol * z;
+            px[i] = (px[i] * (1.0 + r)).max(10.0);
+            let c = px[i];
+            let o = c / (1.0 + 0.5 * r);
+            let hi = c.max(o) * (1.0 + 0.0025 + r.abs() * 0.3);
+            let lo = c.min(o) * (1.0 - 0.0025 - r.abs() * 0.3);
+            let v = 180_000 + ((cal * 9_700 + (i as u64) * 45_000) % 240_000);
+            let _ = writeln!(csv, "{sym},{open_ns},{close_ns},{o:.2},{hi:.2},{lo:.2},{c:.2},{v}");
+        }
+    }
+    Universe::builder()
+        .bars_csv(&csv, 100.0)
+        .transaction_costs(2, 0.20)
+        .build()
+}
+
+/// Fixed Income Rates & Corporate Credit Relative-Value [`Universe`] (`UST2Y`, `UST10Y`, `SOFR10Y`,
+/// `CDXIG`, `IGCORP`) exhibiting mean-reverting swap-spread and CDS-bond basis dislocations.
+///
+/// # Errors
+///
+/// Propagates universe validation errors.
+pub fn rates_credit_rv_universe() -> Result<Universe> {
+    let start_ns = 1_704_187_800_000_000_000_u64;
+    let day_ns = 86_400_000_000_000_u64;
+    let syms = ["UST2Y", "UST10Y", "SOFR10Y", "CDXIG", "IGCORP"];
+    let mut px = [99.40_f64, 97.80, 98.05, 101.20, 96.85];
+    let mut basis_rate = 0.0_f64;
+    let mut basis_cred = 0.0_f64;
+    let mut lcg: u64 = 0xA076_1D64_78BD_642F;
+
+    let mut csv = String::with_capacity(5 * 550 * 68);
+    csv.push_str("symbol,open_ns,close_ns,open,high,low,close,volume\n");
+
+    for cal in 0..760_u64 {
+        if (1 + cal) % 7 >= 5 {
+            continue;
+        }
+        let open_ns = start_ns + cal * day_ns;
+        let close_ns = open_ns + 28_800_000_000_000;
+        let mut rand_u = || -> f64 {
+            lcg = lcg
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (((lcg >> 11) as f64) / ((1_u64 << 53) as f64) - 0.5) * 2.0
+        };
+        let common_rate = 0.0022 * rand_u();
+        let prev_br = basis_rate;
+        let prev_bc = basis_cred;
+        basis_rate = 0.82 * basis_rate + 0.0018 * rand_u();
+        basis_cred = 0.84 * basis_cred + 0.0022 * rand_u();
+
+        let rets = [
+            0.35 * common_rate + 0.0005 * rand_u(),
+            common_rate + (basis_rate - prev_br),
+            common_rate - 0.95 * (basis_rate - prev_br),
+            0.60 * common_rate + (basis_cred - prev_bc),
+            0.62 * common_rate - 0.92 * (basis_cred - prev_bc),
+        ];
+        for (i, &sym) in syms.iter().enumerate() {
+            let r = rets[i];
+            px[i] = (px[i] * (1.0 + r)).clamp(70.0, 140.0);
+            let c = px[i];
+            let o = c / (1.0 + 0.5 * r);
+            let hi = c.max(o) * (1.0 + 0.0012 + r.abs() * 0.25);
+            let lo = c.min(o) * (1.0 - 0.0012 - r.abs() * 0.25);
+            let _ = writeln!(
+                csv,
+                "{sym},{open_ns},{close_ns},{o:.2},{hi:.2},{lo:.2},{c:.2},950000"
+            );
+        }
+    }
+    Universe::builder()
+        .bars_csv(&csv, 100.0)
+        .transaction_costs(1, 0.10)
+        .build()
+}

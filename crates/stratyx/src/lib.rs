@@ -83,12 +83,17 @@ pub mod prelude {
         OnlineKyleLambda, OrderFlowImbalance, PcaFactorModel,
     };
     pub use crate::sim::{
-        EventSimulator, L3ReplaySimulator, LatencyProfile, QueueDepletionModel,
-        RestingQueuePosition,
+        EventSimulator, L3BookReplayBundle, L3DepthHeatmapSnapshot, L3ReplaySimulator,
+        LatencyProfile, MftSimulatedFill, MftSimulationConfig, MftSimulationResult,
+        MultiAssetEventSimulator, QueueDepletionModel, QueueDepletionTracePoint,
+        QueueOrderTraceState, RestingQueuePosition,
     };
     pub use crate::strategy::{
-        AsQuoteEngine, AsQuoteParams, GlftQuoteEngine, GlftQuoteParams, OrderCommand,
-        PortfolioTargetSource, Strategy as EngineStrategy, StrategyContext, VolSurfaceSource,
+        AnalyticalMultiAssetValuator, AsQuoteEngine, AsQuoteParams, GlftQuoteEngine,
+        GlftQuoteParams, InstrumentValuation, MultiAssetValuationSource, OrderCommand,
+        PortfolioTargetSource, SpeedRegime, Strategy as EngineStrategy, StrategyArchetype,
+        StrategyContext, StrategyTemplateDescriptor, VolSurfaceSource,
+        canonical_strategy_templates,
     };
     pub use crate::wire::{
         FixNewOrderSingle, FixSessionHeader, FixTagCursor, HdrLatencyHistogram, ItchMessage,

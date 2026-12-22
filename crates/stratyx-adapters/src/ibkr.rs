@@ -1,6 +1,9 @@
 //! Interactive Brokers (`TWS / IB Gateway` NUL-delimited wire protocol & `BAG` multi-leg combos)
 //! public BYOK adapter (`AD03`).
 
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
 use stratyx_book::BookEvent;
 use stratyx_core::{
     ClientOrderId, Error, EventTimestamps, LiquidityRole, LotQty, OptionLeg, PriceTicks, Result,
@@ -13,6 +16,132 @@ use stratyx_oms::{Order, OrderType};
 
 use crate::AdapterEndpointConfig;
 use crate::transport::WireTransport;
+
+/// Interactive Brokers security type (`secType`) spanning all 6 institutional asset classes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum IbkrSecType {
+    /// Cash equity or ETF (`STK`).
+    Stk,
+    /// Dated futures contract (`FUT`).
+    Fut,
+    /// Equity or index option (`OPT`).
+    Opt,
+    /// Option on futures (`FOP`).
+    Fop,
+    /// Spot FX pair on IDEALPRO (`CASH`).
+    CashFx,
+    /// Sovereign or corporate fixed-income bond (`BOND`).
+    Bond,
+    /// Multi-leg combination order (`BAG`).
+    Bag,
+}
+
+impl IbkrSecType {
+    /// Canonical TWS wire token for this security type.
+    #[must_use]
+    pub const fn as_wire_str(self) -> &'static str {
+        match self {
+            Self::Stk => "STK",
+            Self::Fut => "FUT",
+            Self::Opt => "OPT",
+            Self::Fop => "FOP",
+            Self::CashFx => "CASH",
+            Self::Bond => "BOND",
+            Self::Bag => "BAG",
+        }
+    }
+}
+
+/// Explicit multi-asset contract routing specification for [`IbkrTwsAdapter`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct IbkrContractSpec {
+    /// IBKR root symbol (e.g. `"AAPL"`, `"ES"`, `"EUR"`, `"ZN"`).
+    pub local_symbol: String,
+    /// Security type (`STK`, `FUT`, `OPT`, `FOP`, `CASH`, `BOND`, `BAG`).
+    pub sec_type: IbkrSecType,
+    /// Destination exchange (`"SMART"`, `"CME"`, `"IDEALPRO"`, `"CBOE"`, `"CBOT"`).
+    pub exchange: String,
+    /// Settlement currency (`"USD"`, `"EUR"`, `"JPY"`, ...).
+    pub currency: String,
+    /// Optional contract expiry (`"202703"` or `"20270319"` for `FUT`/`OPT`/`FOP`).
+    pub last_trade_date_or_month: Option<String>,
+}
+
+impl IbkrContractSpec {
+    /// Standard US equity / ETF SMART routing contract.
+    #[must_use]
+    pub fn equity_smart(symbol: &str) -> Self {
+        Self {
+            local_symbol: symbol.to_owned(),
+            sec_type: IbkrSecType::Stk,
+            exchange: String::from("SMART"),
+            currency: String::from("USD"),
+            last_trade_date_or_month: None,
+        }
+    }
+
+    /// Dated futures contract on `exchange` (`"CME"`, `"CBOT"`, `"NYMEX"`, `"COMEX"`).
+    #[must_use]
+    pub fn future(symbol: &str, exchange: &str, currency: &str, contract_month: &str) -> Self {
+        Self {
+            local_symbol: symbol.to_owned(),
+            sec_type: IbkrSecType::Fut,
+            exchange: exchange.to_owned(),
+            currency: currency.to_owned(),
+            last_trade_date_or_month: Some(contract_month.to_owned()),
+        }
+    }
+
+    /// Spot FX pair on `IDEALPRO` (e.g. `base = "EUR"`, `quote = "USD"`).
+    #[must_use]
+    pub fn fx_idealpro(base_ccy: &str, quote_ccy: &str) -> Self {
+        Self {
+            local_symbol: base_ccy.to_owned(),
+            sec_type: IbkrSecType::CashFx,
+            exchange: String::from("IDEALPRO"),
+            currency: quote_ccy.to_owned(),
+            last_trade_date_or_month: None,
+        }
+    }
+}
+
+/// Encodes the initial TWS / IB Gateway `API\0` `v100..178` handshake packet.
+#[must_use]
+pub fn encode_ibkr_v100_handshake(min_version: u32, max_version: u32) -> Vec<u8> {
+    let payload = format!("v{min_version}..{max_version}");
+    let mut out = Vec::with_capacity(4 + 4 + payload.len());
+    out.extend_from_slice(b"API\0");
+    out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    out.extend_from_slice(payload.as_bytes());
+    out
+}
+
+/// Wraps NUL-delimited TWS fields inside a `v100+` 4-byte big-endian length-prefixed frame.
+#[must_use]
+pub fn encode_ibkr_v100_frame(fields: &[&str]) -> Vec<u8> {
+    let body = encode_ibkr_tws_fields(fields);
+    let mut framed = Vec::with_capacity(4 + body.len());
+    framed.extend_from_slice(&(body.len() as u32).to_be_bytes());
+    framed.extend_from_slice(&body);
+    framed
+}
+
+/// Decodes a `v100+` 4-byte big-endian length-prefixed TWS frame (or unprefixed legacy payload).
+///
+/// # Errors
+///
+/// Returns [`Error::ProtocolDecode`] if the declared length exceeds available bytes or UTF-8 fails.
+pub fn decode_ibkr_v100_frame(raw: &[u8]) -> Result<Vec<&str>> {
+    if raw.len() >= 4 {
+        let declared = u32::from_be_bytes([raw[0], raw[1], raw[2], raw[3]]) as usize;
+        if declared > 0 && declared + 4 == raw.len() {
+            return decode_ibkr_tws_fields(&raw[4..]);
+        }
+    }
+    decode_ibkr_tws_fields(raw)
+}
 
 /// Encodes a NUL-delimited (`\0`) TWS / IB Gateway wire packet from string tokens.
 #[must_use]
@@ -51,6 +180,8 @@ pub struct IbkrTwsAdapter<T: WireTransport> {
     config: AdapterEndpointConfig,
     transport: T,
     tick_scale: TickScale,
+    v100_framing: bool,
+    contracts: BTreeMap<SymbolId, IbkrContractSpec>,
 }
 
 impl<T: WireTransport> IbkrTwsAdapter<T> {
@@ -61,6 +192,64 @@ impl<T: WireTransport> IbkrTwsAdapter<T> {
             config,
             transport,
             tick_scale,
+            v100_framing: false,
+            contracts: BTreeMap::new(),
+        }
+    }
+
+    /// Enables TWS `v100+` 4-byte big-endian length-prefixed wire framing and sends the `API\0`
+    /// negotiation handshake + `START_API (71)`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn connect_v100_session(&mut self, client_id: u32) -> Result<()> {
+        self.v100_framing = true;
+        let hs = encode_ibkr_v100_handshake(100, 178);
+        self.transport.send_bytes(&hs)?;
+        let cid = client_id.to_string();
+        let start = encode_ibkr_v100_frame(&["71", "2", &cid, ""]);
+        self.transport.send_bytes(&start)
+    }
+
+    /// Registers a multi-asset [`IbkrContractSpec`] (`FUT`, `OPT`, `CASH`, `BOND`, `STK`) for `symbol`.
+    pub fn register_contract(&mut self, symbol: SymbolId, contract: IbkrContractSpec) {
+        self.contracts.insert(symbol, contract);
+    }
+
+    /// Requests all startup account positions (`REQ_POSITIONS = 61`) for reconciliation.
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn request_startup_positions(&mut self) -> Result<()> {
+        self.send_fields(&["61", "1"])
+    }
+
+    fn send_fields(&mut self, fields: &[&str]) -> Result<()> {
+        let wire = if self.v100_framing {
+            encode_ibkr_v100_frame(fields)
+        } else {
+            encode_ibkr_tws_fields(fields)
+        };
+        self.transport.send_bytes(&wire)
+    }
+
+    fn resolve_contract(&self, symbol: SymbolId) -> (String, &'static str, String, String) {
+        if let Some(c) = self.contracts.get(&symbol) {
+            (
+                c.local_symbol.clone(),
+                c.sec_type.as_wire_str(),
+                c.exchange.clone(),
+                c.currency.clone(),
+            )
+        } else {
+            (
+                symbol.to_string(),
+                "STK",
+                String::from("SMART"),
+                String::from("USD"),
+            )
         }
     }
 
@@ -124,8 +313,7 @@ impl<T: WireTransport> IbkrTwsAdapter<T> {
         for item in &owned_legs {
             tokens.push(item.as_str());
         }
-        let wire = encode_ibkr_tws_fields(&tokens);
-        self.transport.send_bytes(&wire)
+        self.send_fields(&tokens)
     }
 }
 
@@ -139,17 +327,16 @@ impl<T: WireTransport> MarketDataFeed for IbkrTwsAdapter<T> {
     }
 
     fn subscribe_book(&mut self, symbol: SymbolId) -> Result<()> {
-        // REQ_MKT_DEPTH = "10"
-        let sym_s = symbol.to_string();
-        let wire = encode_ibkr_tws_fields(&["10", "1", &sym_s, "STK", "SMART", "USD"]);
-        self.transport.send_bytes(&wire)
+        // REQ_MKT_DEPTH = "10" using registered multi-asset contract routing
+        let (loc_sym, sec_type, exch, ccy) = self.resolve_contract(symbol);
+        self.send_fields(&["10", "1", &loc_sym, sec_type, &exch, &ccy])
     }
 
     fn poll_next_event(&mut self) -> Result<Option<BookEvent>> {
         let Some(raw) = self.transport.recv_bytes()? else {
             return Ok(None);
         };
-        let fields = decode_ibkr_tws_fields(&raw)?;
+        let fields = decode_ibkr_v100_frame(&raw)?;
         // TICK_PRICE_DEPTH: ["12", symbol, side("B"|"A"), price, size, ts_ns]
         if fields.len() < 6 || fields[0] != "12" {
             return Ok(None);
@@ -227,25 +414,46 @@ impl<T: WireTransport> ExecutionGateway for IbkrTwsAdapter<T> {
                 ),
             ),
         };
-        let sym_s = order.symbol.to_string();
-        let wire = encode_ibkr_tws_fields(&[
-            "3", &cid_s, &sym_s, "STK", "SMART", "USD", action, &qty_s, ord_type, &px_s,
-        ]);
-        self.transport.send_bytes(&wire)?;
+        let (loc_sym, sec_type, exch, ccy) = self.resolve_contract(order.symbol);
+        self.send_fields(&[
+            "3", &cid_s, &loc_sym, sec_type, &exch, &ccy, action, &qty_s, ord_type, &px_s,
+        ])?;
         Ok(None)
     }
 
     fn cancel_order(&mut self, client_order_id: ClientOrderId) -> Result<()> {
         let cid_s = client_order_id.0.to_string();
-        let wire = encode_ibkr_tws_fields(&["4", &cid_s]);
-        self.transport.send_bytes(&wire)
+        self.send_fields(&["4", &cid_s])
     }
 
     fn poll_execution_report(&mut self) -> Result<Option<LiveExecutionReport>> {
         let Some(raw) = self.transport.recv_bytes()? else {
             return Ok(None);
         };
-        let fields = decode_ibkr_tws_fields(&raw)?;
+        let fields = decode_ibkr_v100_frame(&raw)?;
+        // ORDER_STATUS = "3": ["3", cl_ord_id, status("Submitted"|"Cancelled"|"Inactive"), perm_id, ts_ns]
+        if fields.len() >= 4 && fields[0] == "3" {
+            let cid = ClientOrderId(fields[1].parse().unwrap_or(0));
+            let vid = VenueOrderId(fields[3].parse().unwrap_or(0));
+            let ts = UnixNanos(fields.get(4).and_then(|s| s.parse().ok()).unwrap_or(0));
+            return match fields[2] {
+                "Submitted" | "PreSubmitted" => Ok(Some(LiveExecutionReport::Accepted {
+                    client_order_id: cid,
+                    venue_order_id: vid,
+                    timestamp_ns: ts,
+                })),
+                "Cancelled" | "ApiCancelled" => Ok(Some(LiveExecutionReport::Canceled {
+                    client_order_id: cid,
+                    timestamp_ns: ts,
+                })),
+                "Inactive" => Ok(Some(LiveExecutionReport::Rejected {
+                    client_order_id: cid,
+                    reason: String::from("IBKR_ORDER_INACTIVE"),
+                    timestamp_ns: ts,
+                })),
+                _ => Ok(None),
+            };
+        }
         // EXEC_DETAILS = "11": ["11", cl_ord_id, perm_id, symbol, "BOT"|"SLD", qty, px, ts_ns]
         if fields.len() >= 8 && fields[0] == "11" {
             let cid = ClientOrderId(fields[1].parse().unwrap_or(0));
@@ -275,8 +483,7 @@ impl<T: WireTransport> ExecutionGateway for IbkrTwsAdapter<T> {
 
     fn cancel_all_on_disconnect(&mut self) -> Result<usize> {
         // REQ_GLOBAL_CANCEL = "58"
-        let wire = encode_ibkr_tws_fields(&["58", "1"]);
-        self.transport.send_bytes(&wire)?;
+        self.send_fields(&["58", "1"])?;
         Ok(1)
     }
 }

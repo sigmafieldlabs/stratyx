@@ -33,7 +33,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "default": null
     },
     "multi_leg": {
       "description": "Optional multi-leg option combo metadata.",
@@ -44,7 +45,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "default": null
     },
     "perpetual": {
       "description": "Optional perpetual swap metadata.",
@@ -55,7 +57,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "default": null
     },
     "amm_pool": {
       "description": "Optional on-chain AMM pool metadata.",
@@ -66,7 +69,68 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "default": null
+    },
+    "dated_future": {
+      "description": "Optional dated futures contract metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DatedFuturesSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "bond": {
+      "description": "Optional fixed-income bond metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FixedIncomeBondSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "irs": {
+      "description": "Optional interest-rate swap metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InterestRateSwapSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "cds": {
+      "description": "Optional credit default swap metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CreditCdsSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "fx_forward": {
+      "description": "Optional FX forward / NDF metadata.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FxForwardSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [
@@ -96,9 +160,14 @@
           "const": "Equity"
         },
         {
-          "description": "Spot commodities or digital assets.",
+          "description": "Spot digital assets or physical bullion/cash underlyings.",
           "type": "string",
           "const": "Spot"
+        },
+        {
+          "description": "Energy, metals, and agricultural commodities.",
+          "type": "string",
+          "const": "Commodity"
         },
         {
           "description": "Listed dated futures contracts.",
@@ -444,6 +513,183 @@
           "type": "string",
           "const": "HookedConcentratedV4"
         }
+      ]
+    },
+    "DatedFuturesSpec": {
+      "description": "Listed dated futures contract specification across Equity Index, Rates, FX, Commodities, and Crypto.",
+      "type": "object",
+      "properties": {
+        "underlying": {
+          "description": "Underlying spot, rate, or commodity symbol.",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "expiry_ns": {
+          "description": "Contract expiration / last-trade timestamp in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "contract_multiplier": {
+          "description": "Point-value contract multiplier (e.g. `50.0` for `ES`, `1000.0` for `CL`).",
+          "type": "number",
+          "format": "double"
+        },
+        "initial_margin_bps": {
+          "description": "Initial exchange margin requirement in tenths-of-bps of notional.",
+          "$ref": "#/$defs/Bps"
+        },
+        "maintenance_margin_bps": {
+          "description": "Maintenance margin requirement in tenths-of-bps of notional.",
+          "$ref": "#/$defs/Bps"
+        },
+        "net_carry_bps": {
+          "description": "Annualized net storage minus convenience yield (or financing carry) in tenths-of-bps.",
+          "$ref": "#/$defs/Bps"
+        }
+      },
+      "required": [
+        "underlying",
+        "expiry_ns",
+        "contract_multiplier",
+        "initial_margin_bps",
+        "maintenance_margin_bps",
+        "net_carry_bps"
+      ]
+    },
+    "FixedIncomeBondSpec": {
+      "description": "Sovereign or corporate fixed-income bond specification (`Clean`/`Dirty` price & `DV01`).",
+      "type": "object",
+      "properties": {
+        "coupon_bps": {
+          "description": "Annual fixed coupon rate in tenths-of-bps (e.g. `4250` = `425.0 bps` = `4.25%`).",
+          "$ref": "#/$defs/Bps"
+        },
+        "maturity_ns": {
+          "description": "Maturity timestamp in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "payments_per_year": {
+          "description": "Coupon payment frequency per year (`1`, `2`, or `4`).",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "clean_price_quoted": {
+          "description": "`true` if venue quotes clean price excluding accrued interest.",
+          "type": "boolean"
+        },
+        "face_value": {
+          "description": "Par redemption face value (typically `100.0` or `1_000.0`).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "coupon_bps",
+        "maturity_ns",
+        "payments_per_year",
+        "clean_price_quoted",
+        "face_value"
+      ]
+    },
+    "InterestRateSwapSpec": {
+      "description": "Vanilla OIS or IBOR Fixed-vs-Floating Interest Rate Swap specification.",
+      "type": "object",
+      "properties": {
+        "pay_fixed": {
+          "description": "`true` for Pay-Fixed / Receive-Floating; `false` for Receive-Fixed / Pay-Floating.",
+          "type": "boolean"
+        },
+        "fixed_rate_bps": {
+          "description": "Fixed leg coupon rate in tenths-of-bps.",
+          "$ref": "#/$defs/Bps"
+        },
+        "float_spread_bps": {
+          "description": "Floating leg index spread in tenths-of-bps.",
+          "$ref": "#/$defs/Bps"
+        },
+        "maturity_ns": {
+          "description": "Swap maturity timestamp in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "notional": {
+          "description": "Contract notional in currency units.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "pay_fixed",
+        "fixed_rate_bps",
+        "float_spread_bps",
+        "maturity_ns",
+        "notional"
+      ]
+    },
+    "CreditCdsSpec": {
+      "description": "Single-name or index Credit Default Swap (`CDS` / `CDX` / `iTraxx`) specification.",
+      "type": "object",
+      "properties": {
+        "reference_entity": {
+          "description": "Reference entity or credit index symbol.",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "running_coupon_bps": {
+          "description": "Standard running coupon in tenths-of-bps (`1000` = `100 bps` IG, `5000` = `500 bps` HY).",
+          "$ref": "#/$defs/Bps"
+        },
+        "recovery_rate_bps": {
+          "description": "Assumed recovery rate in tenths-of-bps (`40000` = `40.0%`).",
+          "$ref": "#/$defs/Bps"
+        },
+        "maturity_ns": {
+          "description": "Protection maturity timestamp in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "buy_protection": {
+          "description": "`true` when buying credit protection (short credit risk).",
+          "type": "boolean"
+        },
+        "notional": {
+          "description": "Protection notional in currency units.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "reference_entity",
+        "running_coupon_bps",
+        "recovery_rate_bps",
+        "maturity_ns",
+        "buy_protection",
+        "notional"
+      ]
+    },
+    "FxForwardSpec": {
+      "description": "Deliverable FX Forward or Non-Deliverable Forward (`NDF`) specification.",
+      "type": "object",
+      "properties": {
+        "base_ccy": {
+          "description": "Base currency ISO code (`EUR`, `GBP`, `USD`, ...).",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "quote_ccy": {
+          "description": "Quote currency ISO code (`USD`, `JPY`, `CNH`, ...).",
+          "$ref": "#/$defs/SymbolId"
+        },
+        "settlement_ns": {
+          "description": "Value / settlement date in UNIX nanoseconds.",
+          "$ref": "#/$defs/UnixNanos"
+        },
+        "is_ndf": {
+          "description": "`true` for cash-settled Non-Deliverable Forwards (`NDF`).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_ccy",
+        "quote_ccy",
+        "settlement_ns",
+        "is_ndf"
       ]
     }
   }

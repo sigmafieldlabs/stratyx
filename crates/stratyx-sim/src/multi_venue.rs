@@ -155,18 +155,29 @@ struct RestOrderParams {
     emit_accept: bool,
 }
 
-struct ReactiveStrategyCtx {
+struct ReactiveStrategyCtx<'a> {
     now_ns: UnixNanos,
+    inventory_by_venue: &'a BTreeMap<VenueSymbolKey, i64>,
     emitted: Vec<OrderCommand>,
 }
 
-impl StrategyContext for ReactiveStrategyCtx {
+impl StrategyContext for ReactiveStrategyCtx<'_> {
     fn now_ns(&self) -> UnixNanos {
         self.now_ns
     }
 
     fn submit_command(&mut self, command: OrderCommand) {
         self.emitted.push(command);
+    }
+
+    fn position_lots(&self, symbol: SymbolId) -> LotQty {
+        let net: i64 = self
+            .inventory_by_venue
+            .iter()
+            .filter(|&(k, _)| k.symbol == symbol)
+            .map(|(_, &q)| q)
+            .sum();
+        LotQty(net)
     }
 }
 
@@ -424,6 +435,145 @@ impl MultiVenueSimulator {
                             );
                         }
                     }
+                }
+                OrderCommand::Amend {
+                    client_order_id,
+                    new_limit_price,
+                    new_qty,
+                } => {
+                    let Some(&key) = self.order_routes.get(&client_order_id) else {
+                        continue;
+                    };
+                    let Some(inst) = self.books.get(&key) else {
+                        continue;
+                    };
+                    let Some(existing) = inst.passive_orders.get(&client_order_id).copied() else {
+                        continue;
+                    };
+                    let delay = inst.config.latency.sample_entry_delay(&mut self.rng);
+                    let cancel_idx = self.commands.len() as u64;
+                    self.commands.push(MultiVenueCommand::Cancel {
+                        client_order_id,
+                        key,
+                    });
+                    self.scheduler.schedule(
+                        send_ns.saturating_add_ns(delay),
+                        SimEventPayload::VenueOrderArrival {
+                            command_index: cancel_idx,
+                        },
+                    );
+                    let next_cid = self.alloc_client_oid();
+                    self.order_routes.insert(next_cid, key);
+                    let sub_idx = self.commands.len() as u64;
+                    self.commands.push(MultiVenueCommand::Submit {
+                        client_order_id: next_cid,
+                        key,
+                        side: existing.side,
+                        order_type: OrderType::Limit {
+                            limit_price: new_limit_price.unwrap_or(existing.price),
+                        },
+                        qty: new_qty.unwrap_or(existing.queue.our_leaves_qty),
+                        tif: existing.tif,
+                        flags: OrderFlags::default(),
+                    });
+                    self.scheduler.schedule(
+                        send_ns.saturating_add_ns(delay.saturating_add(1)),
+                        SimEventPayload::VenueOrderArrival {
+                            command_index: sub_idx,
+                        },
+                    );
+                }
+                OrderCommand::SubmitContingent {
+                    venue,
+                    symbol,
+                    side,
+                    trigger_price,
+                    limit_price,
+                    qty,
+                    tif,
+                    ..
+                } => {
+                    let key = VenueSymbolKey { venue, symbol };
+                    let Some(latency) = self.books.get(&key).map(|inst| inst.config.latency) else {
+                        continue;
+                    };
+                    let cid = self.alloc_client_oid();
+                    let delay = latency.sample_entry_delay(&mut self.rng);
+                    self.order_routes.insert(cid, key);
+                    let idx = self.commands.len() as u64;
+                    self.commands.push(MultiVenueCommand::Submit {
+                        client_order_id: cid,
+                        key,
+                        side,
+                        order_type: OrderType::Limit {
+                            limit_price: limit_price.unwrap_or(trigger_price),
+                        },
+                        qty,
+                        tif,
+                        flags: OrderFlags::default(),
+                    });
+                    self.scheduler.schedule(
+                        send_ns.saturating_add_ns(delay),
+                        SimEventPayload::VenueOrderArrival { command_index: idx },
+                    );
+                }
+                OrderCommand::SubmitBracket {
+                    venue,
+                    symbol,
+                    entry_side,
+                    entry_limit_price,
+                    take_profit_price,
+                    qty,
+                    ..
+                } => {
+                    let key = VenueSymbolKey { venue, symbol };
+                    let Some(latency) = self.books.get(&key).map(|inst| inst.config.latency) else {
+                        continue;
+                    };
+                    let cid = self.alloc_client_oid();
+                    let delay = latency.sample_entry_delay(&mut self.rng);
+                    self.order_routes.insert(cid, key);
+                    let idx = self.commands.len() as u64;
+                    self.commands.push(MultiVenueCommand::Submit {
+                        client_order_id: cid,
+                        key,
+                        side: entry_side,
+                        order_type: entry_limit_price
+                            .map_or(OrderType::Market, |limit_price| OrderType::Limit {
+                                limit_price,
+                            }),
+                        qty,
+                        tif: TimeInForce::Gtc,
+                        flags: OrderFlags::default(),
+                    });
+                    self.scheduler.schedule(
+                        send_ns.saturating_add_ns(delay),
+                        SimEventPayload::VenueOrderArrival { command_index: idx },
+                    );
+                    let tp_cid = self.alloc_client_oid();
+                    self.order_routes.insert(tp_cid, key);
+                    let tp_idx = self.commands.len() as u64;
+                    self.commands.push(MultiVenueCommand::Submit {
+                        client_order_id: tp_cid,
+                        key,
+                        side: entry_side.opposite(),
+                        order_type: OrderType::Limit {
+                            limit_price: take_profit_price,
+                        },
+                        qty,
+                        tif: TimeInForce::Gtc,
+                        flags: OrderFlags {
+                            post_only: true,
+                            post_only_slide: false,
+                            display_qty: None,
+                        },
+                    });
+                    self.scheduler.schedule(
+                        send_ns.saturating_add_ns(delay.saturating_add(1)),
+                        SimEventPayload::VenueOrderArrival {
+                            command_index: tp_idx,
+                        },
+                    );
                 }
             }
         }
@@ -1016,6 +1166,7 @@ impl MultiVenueSimulator {
                             InternalSimPacket::StrategyFeedView { venue, symbol, bbo } => {
                                 let mut ctx = ReactiveStrategyCtx {
                                     now_ns: sim_ev.timestamp_ns,
+                                    inventory_by_venue: &self.inventory_by_venue,
                                     emitted: Vec::new(),
                                 };
                                 strategy.on_venue_book_top(&mut ctx, venue, symbol, bbo);
@@ -1034,6 +1185,7 @@ impl MultiVenueSimulator {
                         self.delivered.push(ack);
                         let mut ctx = ReactiveStrategyCtx {
                             now_ns: sim_ev.timestamp_ns,
+                            inventory_by_venue: &self.inventory_by_venue,
                             emitted: Vec::new(),
                         };
                         match ack {
@@ -1064,6 +1216,7 @@ impl MultiVenueSimulator {
                 SimEventPayload::TimerWakeup { .. } => {
                     let mut ctx = ReactiveStrategyCtx {
                         now_ns: sim_ev.timestamp_ns,
+                        inventory_by_venue: &self.inventory_by_venue,
                         emitted: Vec::new(),
                     };
                     strategy.on_timer(&mut ctx, sim_ev.timestamp_ns);

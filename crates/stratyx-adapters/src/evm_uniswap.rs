@@ -60,6 +60,63 @@ fn push_word_u128(out: &mut Vec<u8>, val: u128) {
     out.extend_from_slice(&val.to_be_bytes());
 }
 
+/// Parameters for ABI-encoding `INonfungiblePositionManager::mint` (`Uniswap v3` LP range).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MintPositionCall {
+    /// 20-byte `token0` contract address.
+    pub token0: [u8; 20],
+    /// 20-byte `token1` contract address.
+    pub token1: [u8; 20],
+    /// Pool fee tier in hundredths of a bip (`500`, `3000`, `10000`).
+    pub fee_pips: u32,
+    /// Lower concentrated tick boundary (`int24`).
+    pub tick_lower: i32,
+    /// Upper concentrated tick boundary (`int24`).
+    pub tick_upper: i32,
+    /// Desired `token0` deposit (`u128`).
+    pub amount0_desired: u128,
+    /// Desired `token1` deposit (`u128`).
+    pub amount1_desired: u128,
+    /// Recipient wallet address.
+    pub recipient: [u8; 20],
+    /// Expiry UNIX timestamp (`seconds`).
+    pub deadline_sec: u64,
+}
+
+fn push_word_i32(out: &mut Vec<u8>, val: i32) {
+    let fill = if val < 0 { 0xff_u8 } else { 0x00_u8 };
+    out.extend_from_slice(&[fill; 28]);
+    out.extend_from_slice(&val.to_be_bytes());
+}
+
+/// Encodes `INonfungiblePositionManager::mint` into a 356-byte (`4 + 11 * 32`) EVM calldata vector.
+#[must_use]
+pub fn encode_position_mint_calldata(call: &MintPositionCall) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4 + 11 * 32);
+    out.extend_from_slice(&SELECTOR_POSITION_MINT);
+    push_word_address(&mut out, &call.token0);
+    push_word_address(&mut out, &call.token1);
+    push_word_u128(&mut out, u128::from(call.fee_pips));
+    push_word_i32(&mut out, call.tick_lower);
+    push_word_i32(&mut out, call.tick_upper);
+    push_word_u128(&mut out, call.amount0_desired);
+    push_word_u128(&mut out, call.amount1_desired);
+    push_word_u128(&mut out, 0); // amount0Min
+    push_word_u128(&mut out, 0); // amount1Min
+    push_word_address(&mut out, &call.recipient);
+    push_word_u128(&mut out, u128::from(call.deadline_sec));
+    out
+}
+
+/// Converts a `Uniswap v3` `slot0` `sqrtPriceX96` fixed-point `u128` into a floating-point spot price.
+#[must_use]
+pub fn decode_slot0_sqrt_price_x96(sqrt_price_x96: u128, decimals0: i32, decimals1: i32) -> f64 {
+    let q96 = 79_228_162_514_264_337_593_543_950_336.0_f64; // 2^96
+    let ratio = (sqrt_price_x96 as f64) / q96;
+    let raw_price = ratio * ratio;
+    raw_price * libm::pow(10.0, f64::from(decimals0 - decimals1))
+}
+
 /// Encodes `ISwapRouter::exactInputSingle` into a 260-byte (`4 + 8 * 32`) EVM calldata vector.
 #[must_use]
 pub fn encode_exact_input_single_calldata(call: &ExactInputSingleCall) -> Vec<u8> {

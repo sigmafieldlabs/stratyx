@@ -1,6 +1,8 @@
 //! Hyperliquid (On-Chain L1 CLOB Spot & Perpetuals WebSocket + Action Envelope) public BYOK
 //! adapter (`AD06`).
 
+use std::collections::VecDeque;
+
 use serde::Deserialize;
 use stratyx_book::{BookEvent, TimeInForce};
 use stratyx_core::{
@@ -13,6 +15,7 @@ use stratyx_live::{
 use stratyx_oms::{Order, OrderType};
 
 use crate::AdapterEndpointConfig;
+use crate::signing::{Secp256k1Eip712Signer, keccak256};
 use crate::transport::WireTransport;
 
 #[derive(Debug, Deserialize)]
@@ -53,12 +56,13 @@ pub struct HyperliquidAdapter<T: WireTransport> {
     transport: T,
     tick_scale: TickScale,
     nonce_counter: u64,
+    pending_events: VecDeque<BookEvent>,
 }
 
 impl<T: WireTransport> HyperliquidAdapter<T> {
     /// Creates a [`HyperliquidAdapter`].
     #[must_use]
-    pub const fn new(
+    pub fn new(
         config: AdapterEndpointConfig,
         transport: T,
         tick_scale: TickScale,
@@ -69,7 +73,52 @@ impl<T: WireTransport> HyperliquidAdapter<T> {
             transport,
             tick_scale,
             nonce_counter: initial_nonce,
+            pending_events: VecDeque::new(),
         }
+    }
+
+    /// Subscribes to authenticated Hyperliquid `orderUpdates` and `userFills` streams for `wallet_hex`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn subscribe_user_events(&mut self, wallet_hex: &str) -> Result<()> {
+        let frame = format!(
+            "{{\"method\":\"subscribe\",\"subscription\":{{\"type\":\"userFills\",\"user\":\"{wallet_hex}\"}}}}"
+        );
+        self.transport.send_text(&frame)
+    }
+
+    /// Submits an EIP-712 / Secp256k1 cryptographically signed L1 order envelope.
+    ///
+    /// # Errors
+    ///
+    /// Propagates ECDSA signing or wire send errors.
+    pub fn submit_signed_order(
+        &mut self,
+        order: &Order,
+        signer: &Secp256k1Eip712Signer,
+    ) -> Result<()> {
+        let nonce = self.nonce_counter;
+        self.nonce_counter = self.nonce_counter.saturating_add(1);
+        let px_f = match order.order_type {
+            OrderType::Limit { limit_price }
+            | OrderType::MidpointPeg {
+                limit_cap: Some(limit_price),
+            } => self.tick_scale.ticks_to_price_f64(limit_price),
+            OrderType::Market | OrderType::MidpointPeg { limit_cap: None } => 0.0,
+        };
+        let action = format!(
+            "{{\"type\":\"order\",\"coin\":\"{}\",\"p\":\"{px_f:.4}\",\"s\":\"{}\",\"nonce\":{nonce}}}",
+            order.symbol, order.original_qty.0
+        );
+        let digest = keccak256(action.as_bytes());
+        let sig = signer.sign_digest_recoverable(&digest)?;
+        let sig_json = sig.to_hyperliquid_json();
+        let frame = format!(
+            "{{\"action\":{action},\"nonce\":{nonce},\"signature\":{sig_json}}}"
+        );
+        self.transport.send_text(&frame)
     }
 
     /// Bound endpoint configuration.
@@ -115,6 +164,9 @@ impl<T: WireTransport> MarketDataFeed for HyperliquidAdapter<T> {
     }
 
     fn poll_next_event(&mut self) -> Result<Option<BookEvent>> {
+        if let Some(ev) = self.pending_events.pop_front() {
+            return Ok(Some(ev));
+        }
         let Some(raw) = self.transport.recv_text()? else {
             return Ok(None);
         };
@@ -122,26 +174,41 @@ impl<T: WireTransport> MarketDataFeed for HyperliquidAdapter<T> {
             protocol: "HYPERLIQUID_L2",
             reason: e.to_string(),
         })?;
-        if env.channel != "l2Book" || env.data.levels[0].is_empty() {
+        if env.channel != "l2Book" {
             return Ok(None);
         }
         let sym = SymbolId::new(&env.data.coin)?;
-        let lvl = &env.data.levels[0][0];
-        let px_f: f64 = lvl.px.parse().unwrap_or(0.0);
-        let sz_f: f64 = lvl.sz.parse().unwrap_or(0.0);
         let ts = UnixNanos(env.data.time.saturating_mul(1_000_000));
-        Ok(Some(BookEvent::UpdateLevel {
-            symbol: sym,
-            side: Side::Buy,
-            price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
-            total_qty: LotQty(libm::round(sz_f) as i64),
-            order_count: lvl.n,
-            timestamps: EventTimestamps {
-                ts_event: ts,
-                ts_wire: ts,
-                ts_local: ts,
-            },
-        }))
+        let timestamps = EventTimestamps {
+            ts_event: ts,
+            ts_wire: ts,
+            ts_local: ts,
+        };
+        for lvl in &env.data.levels[0] {
+            let px_f: f64 = lvl.px.parse().unwrap_or(0.0);
+            let sz_f: f64 = lvl.sz.parse().unwrap_or(0.0);
+            self.pending_events.push_back(BookEvent::UpdateLevel {
+                symbol: sym,
+                side: Side::Buy,
+                price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
+                total_qty: LotQty(libm::round(sz_f) as i64),
+                order_count: lvl.n,
+                timestamps,
+            });
+        }
+        for lvl in &env.data.levels[1] {
+            let px_f: f64 = lvl.px.parse().unwrap_or(0.0);
+            let sz_f: f64 = lvl.sz.parse().unwrap_or(0.0);
+            self.pending_events.push_back(BookEvent::UpdateLevel {
+                symbol: sym,
+                side: Side::Sell,
+                price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
+                total_qty: LotQty(libm::round(sz_f) as i64),
+                order_count: lvl.n,
+                timestamps,
+            });
+        }
+        Ok(self.pending_events.pop_front())
     }
 }
 

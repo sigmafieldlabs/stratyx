@@ -643,3 +643,84 @@ fn sbe_book_level_group_cursor_iterates_mdp3_entries_zero_copy() -> Result<()> {
     assert_eq!(cur.next_entry_bytes(), None);
     Ok(())
 }
+
+struct SimpleBarMomentumMft;
+
+impl EngineStrategy for SimpleBarMomentumMft {
+    fn on_bar<C: StrategyContext>(&mut self, ctx: &mut C, bar: &Bar) {
+        let pos = ctx.position_lots(bar.symbol).0;
+        if bar.close > bar.open && pos <= 0 {
+            ctx.submit_command(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: bar.symbol,
+                side: Side::Buy,
+                order_type: OrderType::Market,
+                qty: LotQty(10),
+                tif: TimeInForce::Ioc,
+                flags: stratyx::book::OrderFlags::default(),
+            });
+        } else if bar.close < bar.open && pos > 0 {
+            ctx.submit_command(OrderCommand::Submit {
+                venue: VenueId(1),
+                symbol: bar.symbol,
+                side: Side::Sell,
+                order_type: OrderType::Market,
+                qty: LotQty(pos),
+                tif: TimeInForce::Ioc,
+                flags: stratyx::book::OrderFlags::default(),
+            });
+        }
+    }
+}
+
+#[test]
+fn mft_simulator_l3_heatmap_templates_and_multi_asset_valuation_pass() -> Result<()> {
+    // 1. Canonical 16 strategy templates cover all 4 archetypes
+    let tpls = canonical_strategy_templates();
+    assert_eq!(tpls.len(), 16);
+    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::AgencyExecution));
+    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::MarketMaking));
+    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::ProprietaryAlpha));
+    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::MachineLearning));
+
+    // 2. Multi-product datasets & L3 depth heatmap bundle
+    let crypto_feed = datasets::l3_crypto_perp_feed()?;
+    let fx_feed = datasets::l3_fx_spot_feed()?;
+    let macro_u = datasets::multi_asset_macro_futures_universe()?;
+    let rv_u = datasets::rates_credit_rv_universe()?;
+    assert!(crypto_feed.events().len() >= 100);
+    assert!(fx_feed.events().len() >= 100);
+    assert!(macro_u.n_periods() >= 200);
+    assert!(rv_u.n_periods() >= 200);
+
+    let spec = StrategySpec::avellaneda_stoikov().quote_lots(10).build()?;
+    let replay = crypto_feed.replay(spec).build()?;
+    let bundle = crypto_feed.build_depth_heatmap_bundle(&replay, 48)?;
+    assert!(!bundle.snapshots.is_empty());
+    assert!(bundle.snapshots.len() <= 48);
+
+    // 3. Analytical multi-asset valuation across Bond DV01, Swap DV01, and CDS CS01
+    let val = AnalyticalMultiAssetValuator::new(0.0425);
+    let scale = TickScale::standard_decimals(2)?;
+    let mut bond_spec =
+        InstrumentSpec::cash_or_equity(SymbolId::new("UST10Y")?, VenueId(1), AssetClass::Rates, scale);
+    bond_spec.bond = Some(stratyx::core::FixedIncomeBondSpec {
+        coupon_bps: Bps(4250),
+        maturity_ns: UnixNanos(2_000_000_000_000_000_000),
+        payments_per_year: 2,
+        clean_price_quoted: true,
+        face_value: 100.0,
+    });
+    let bv = val.value_instrument(&bond_spec, 98.50, 0.0425, UnixNanos(1_700_000_000_000_000_000))?;
+    assert!(bv.dv01 < 0.0);
+
+    // 4. MultiAssetEventSimulator (`MFT`) over 9-clock resampled bars
+    let bars = crypto_feed.resample(BarSpec::Tick { trades_per_bar: 4 });
+    let mut sim = MultiAssetEventSimulator::new(MftSimulationConfig::default(), 1)?;
+    let mut strat = SimpleBarMomentumMft;
+    let mft_res = sim.run(&mut strat, &bars, &[], &[])?;
+    assert_eq!(mft_res.net_equity_curve.len(), bars.len());
+    assert!(!mft_res.fills.is_empty());
+    let _ = &mut sim;
+    Ok(())
+}

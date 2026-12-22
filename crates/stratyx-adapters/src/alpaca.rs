@@ -1,5 +1,7 @@
 //! Alpaca Markets (US Equities, Options & Spot Crypto Paper/Live) public BYOK adapter (`AD02`).
 
+use std::collections::VecDeque;
+
 use serde::{Deserialize, Serialize};
 use stratyx_book::{BookEvent, TimeInForce};
 use stratyx_core::{
@@ -12,6 +14,7 @@ use stratyx_live::{
 use stratyx_oms::{Order, OrderType};
 
 use crate::AdapterEndpointConfig;
+use crate::signing::build_alpaca_auth;
 use crate::transport::WireTransport;
 
 #[derive(Debug, Serialize)]
@@ -37,6 +40,14 @@ struct AlpacaQuoteMsg {
     bp: f64,
     #[serde(default)]
     bs: i64,
+    #[serde(default)]
+    ap: f64,
+    #[serde(rename = "as", default)]
+    ask_size: i64,
+    #[serde(default)]
+    p: f64,
+    #[serde(default)]
+    s: i64,
     #[serde(default)]
     t_ns: u64,
 }
@@ -64,17 +75,29 @@ pub struct AlpacaAdapter<T: WireTransport> {
     config: AdapterEndpointConfig,
     transport: T,
     tick_scale: TickScale,
+    pending_events: VecDeque<BookEvent>,
 }
 
 impl<T: WireTransport> AlpacaAdapter<T> {
     /// Creates an [`AlpacaAdapter`] with fixed-point `tick_scale` (e.g., `2` for `$0.01` ticks).
     #[must_use]
-    pub const fn new(config: AdapterEndpointConfig, transport: T, tick_scale: TickScale) -> Self {
+    pub fn new(config: AdapterEndpointConfig, transport: T, tick_scale: TickScale) -> Self {
         Self {
             config,
             transport,
             tick_scale,
+            pending_events: VecDeque::new(),
         }
+    }
+
+    /// Transmits an Alpaca v2 WebSocket authentication frame (`{"action":"auth","key":...}`).
+    ///
+    /// # Errors
+    ///
+    /// Propagates key validation or wire transmission errors.
+    pub fn authenticate_session(&mut self, api_key: &str, api_secret: &str) -> Result<()> {
+        let (_headers, ws_frame) = build_alpaca_auth(api_key, api_secret);
+        self.transport.send_text(&ws_frame)
     }
 
     /// Bound endpoint configuration.
@@ -106,6 +129,9 @@ impl<T: WireTransport> MarketDataFeed for AlpacaAdapter<T> {
     }
 
     fn poll_next_event(&mut self) -> Result<Option<BookEvent>> {
+        if let Some(ev) = self.pending_events.pop_front() {
+            return Ok(Some(ev));
+        }
         let Some(raw) = self.transport.recv_text()? else {
             return Ok(None);
         };
@@ -114,23 +140,46 @@ impl<T: WireTransport> MarketDataFeed for AlpacaAdapter<T> {
                 protocol: "ALPACA_WS",
                 reason: e.to_string(),
             })?;
+        let ts = UnixNanos(parsed.t_ns);
+        let timestamps = EventTimestamps {
+            ts_event: ts,
+            ts_wire: ts,
+            ts_local: ts,
+        };
+        if parsed.msg_type == "t" && parsed.p > 0.0 && parsed.s > 0 {
+            let sym = SymbolId::new(&parsed.symbol)?;
+            return Ok(Some(BookEvent::ExecuteOrder {
+                symbol: sym,
+                maker_order_id: VenueOrderId(0),
+                aggressor_side: Side::Buy,
+                price: self.tick_scale.price_f64_to_ticks_nearest(parsed.p)?,
+                qty: LotQty(parsed.s),
+                timestamps,
+            }));
+        }
         if parsed.msg_type != "q" {
             return Ok(None);
         }
         let sym = SymbolId::new(&parsed.symbol)?;
+        if parsed.ap > 0.0 {
+            let ask_px = self.tick_scale.price_f64_to_ticks_nearest(parsed.ap)?;
+            self.pending_events.push_back(BookEvent::UpdateLevel {
+                symbol: sym,
+                side: Side::Sell,
+                price: ask_px,
+                total_qty: LotQty(parsed.ask_size.max(0)),
+                order_count: u32::from(parsed.ask_size > 0),
+                timestamps,
+            });
+        }
         let px = self.tick_scale.price_f64_to_ticks_nearest(parsed.bp)?;
-        let ts = UnixNanos(parsed.t_ns);
         Ok(Some(BookEvent::UpdateLevel {
             symbol: sym,
             side: Side::Buy,
             price: px,
             total_qty: LotQty(parsed.bs.max(0)),
             order_count: u32::from(parsed.bs > 0),
-            timestamps: EventTimestamps {
-                ts_event: ts,
-                ts_wire: ts,
-                ts_local: ts,
-            },
+            timestamps,
         }))
     }
 }

@@ -15,22 +15,41 @@ use stratyx_live::{
 use stratyx_oms::{Order, OrderType};
 
 use crate::AdapterEndpointConfig;
+use crate::signing::HmacSha256Signer;
 use crate::transport::WireTransport;
 
 #[derive(Debug, Deserialize)]
 struct BinanceDepthUpdate {
+    #[serde(default)]
     e: String,
     #[serde(rename = "E", default)]
     event_ms: u64,
+    #[serde(default)]
     s: String,
-    #[serde(rename = "U")]
+    #[serde(rename = "U", default)]
     first_update_id: u64,
-    #[serde(rename = "u")]
+    #[serde(rename = "u", default)]
     final_update_id: u64,
     #[serde(default)]
     b: Vec<[String; 2]>,
     #[serde(default)]
     a: Vec<[String; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BinanceAggTrade {
+    #[serde(default)]
+    e: String,
+    #[serde(rename = "E", default)]
+    event_ms: u64,
+    #[serde(default)]
+    s: String,
+    #[serde(rename = "p", default)]
+    trade_px: String,
+    #[serde(rename = "q", default)]
+    trade_qty: String,
+    #[serde(rename = "m", default)]
+    buyer_is_maker: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,6 +83,9 @@ pub struct BinanceAdapter<T: WireTransport> {
     qty_scale: f64,
     pending_events: VecDeque<BookEvent>,
     last_sequence_range: Option<(u64, u64)>,
+    api_key: Option<String>,
+    signer: Option<HmacSha256Signer>,
+    signing_clock_ms: u64,
 }
 
 impl<T: WireTransport> BinanceAdapter<T> {
@@ -82,7 +104,39 @@ impl<T: WireTransport> BinanceAdapter<T> {
             qty_scale: qty_scale.max(1.0),
             pending_events: VecDeque::new(),
             last_sequence_range: None,
+            api_key: None,
+            signer: None,
+            signing_clock_ms: 1_797_800_000_000,
         }
+    }
+
+    /// Attaches caller-supplied BYOK `api_key` and HMAC-SHA256 `api_secret` so `order.place` and
+    /// `order.cancel` automatically include cryptographic `apiKey`, `timestamp`, and `signature` fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Validation`] if `api_key` or `api_secret` is empty.
+    pub fn with_hmac_credentials(
+        mut self,
+        api_key: &str,
+        api_secret: &str,
+        clock_ms: u64,
+    ) -> Result<Self> {
+        if api_key.trim().is_empty() {
+            return Err(Error::invalid(
+                "binance.api_key",
+                "API key cannot be empty",
+            ));
+        }
+        self.api_key = Some(api_key.to_owned());
+        self.signer = Some(HmacSha256Signer::new(api_secret.as_bytes())?);
+        self.signing_clock_ms = clock_ms;
+        Ok(self)
+    }
+
+    /// Updates the millisecond timestamp used for signed WebSocket API order payloads.
+    pub fn set_signing_clock_ms(&mut self, clock_ms: u64) {
+        self.signing_clock_ms = clock_ms;
     }
 
     /// Bound endpoint configuration.
@@ -127,9 +181,42 @@ impl<T: WireTransport> MarketDataFeed for BinanceAdapter<T> {
         let Some(raw) = self.transport.recv_text()? else {
             return Ok(None);
         };
+        // Ignore subscription ACK / ping-pong control envelopes without erroring
+        if raw.contains("\"result\":null") {
+            return Ok(None);
+        }
+        if raw.contains("\"aggTrade\"") {
+            let tr: BinanceAggTrade =
+                serde_json::from_str(&raw).map_err(|e| Error::ProtocolDecode {
+                    protocol: "BINANCE_AGG_TRADE",
+                    reason: e.to_string(),
+                })?;
+            if tr.e == "aggTrade" {
+                let sym = SymbolId::new(&tr.s)?;
+                let ts = UnixNanos(tr.event_ms.saturating_mul(1_000_000));
+                let px_f: f64 = tr.trade_px.parse().unwrap_or(0.0);
+                let q_f: f64 = tr.trade_qty.parse().unwrap_or(0.0);
+                return Ok(Some(BookEvent::ExecuteOrder {
+                    symbol: sym,
+                    maker_order_id: VenueOrderId(0),
+                    aggressor_side: if tr.buyer_is_maker {
+                        Side::Sell
+                    } else {
+                        Side::Buy
+                    },
+                    price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
+                    qty: LotQty(libm::round(q_f * self.qty_scale) as i64),
+                    timestamps: EventTimestamps {
+                        ts_event: ts,
+                        ts_wire: ts,
+                        ts_local: ts,
+                    },
+                }));
+            }
+        }
         let depth: BinanceDepthUpdate =
             serde_json::from_str(&raw).map_err(|e| Error::ProtocolDecode {
-                protocol: "BINANCE_DEPTH",
+                protocol: "BINANCE_WS",
                 reason: e.to_string(),
             })?;
         if depth.e != "depthUpdate" {
@@ -209,9 +296,20 @@ impl<T: WireTransport> ExecutionGateway for BinanceAdapter<T> {
             }
         };
         let qty_float = (order.original_qty.0 as f64) / self.qty_scale;
+        let auth_suffix = if let (Some(key), Some(signer)) = (&self.api_key, &self.signer) {
+            let ts = self.signing_clock_ms;
+            let qs = format!(
+                "apiKey={key}&newClientOrderId={}&quantity={qty_float:.6}&side={side_s}&symbol={}&timestamp={ts}",
+                order.client_order_id.0, order.symbol
+            );
+            let sig = signer.sign_hex(qs.as_bytes())?;
+            format!(",\"apiKey\":\"{key}\",\"timestamp\":{ts},\"signature\":\"{sig}\"")
+        } else {
+            String::new()
+        };
         let frame = match order.order_type {
             OrderType::Market | OrderType::MidpointPeg { limit_cap: None } => format!(
-                "{{\"id\":\"{}\",\"method\":\"order.place\",\"params\":{{\"symbol\":\"{}\",\"side\":\"{side_s}\",\"type\":\"MARKET\",\"quantity\":\"{qty_float:.6}\",\"newClientOrderId\":\"{}\"}}}}",
+                "{{\"id\":\"{}\",\"method\":\"order.place\",\"params\":{{\"symbol\":\"{}\",\"side\":\"{side_s}\",\"type\":\"MARKET\",\"quantity\":\"{qty_float:.6}\",\"newClientOrderId\":\"{}\"{auth_suffix}}}}}",
                 order.client_order_id.0, order.symbol, order.client_order_id.0
             ),
             OrderType::Limit { limit_price }
@@ -224,7 +322,7 @@ impl<T: WireTransport> ExecutionGateway for BinanceAdapter<T> {
                     prec = self.tick_scale.decimals() as usize
                 );
                 format!(
-                    "{{\"id\":\"{}\",\"method\":\"order.place\",\"params\":{{\"symbol\":\"{}\",\"side\":\"{side_s}\",\"type\":\"LIMIT\",\"timeInForce\":\"{tif_s}\",\"price\":\"{px_s}\",\"quantity\":\"{qty_float:.6}\",\"newClientOrderId\":\"{}\"}}}}",
+                    "{{\"id\":\"{}\",\"method\":\"order.place\",\"params\":{{\"symbol\":\"{}\",\"side\":\"{side_s}\",\"type\":\"LIMIT\",\"timeInForce\":\"{tif_s}\",\"price\":\"{px_s}\",\"quantity\":\"{qty_float:.6}\",\"newClientOrderId\":\"{}\"{auth_suffix}}}}}",
                     order.client_order_id.0, order.symbol, order.client_order_id.0
                 )
             }
@@ -234,8 +332,19 @@ impl<T: WireTransport> ExecutionGateway for BinanceAdapter<T> {
     }
 
     fn cancel_order(&mut self, client_order_id: ClientOrderId) -> Result<()> {
+        let auth_suffix = if let (Some(key), Some(signer)) = (&self.api_key, &self.signer) {
+            let ts = self.signing_clock_ms;
+            let qs = format!(
+                "apiKey={key}&origClientOrderId={}&timestamp={ts}",
+                client_order_id.0
+            );
+            let sig = signer.sign_hex(qs.as_bytes())?;
+            format!(",\"apiKey\":\"{key}\",\"timestamp\":{ts},\"signature\":\"{sig}\"")
+        } else {
+            String::new()
+        };
         let frame = format!(
-            "{{\"id\":\"c{}\",\"method\":\"order.cancel\",\"params\":{{\"origClientOrderId\":\"{}\"}}}}",
+            "{{\"id\":\"c{}\",\"method\":\"order.cancel\",\"params\":{{\"origClientOrderId\":\"{}\"{auth_suffix}}}}}",
             client_order_id.0, client_order_id.0
         );
         self.transport.send_text(&frame)
@@ -290,7 +399,18 @@ impl<T: WireTransport> ExecutionGateway for BinanceAdapter<T> {
                 client_order_id: cid,
                 timestamp_ns: ts,
             })),
+            "REJECTED" => Ok(Some(LiveExecutionReport::Rejected {
+                client_order_id: cid,
+                reason: String::from("BINANCE_ORDER_REJECTED"),
+                timestamp_ns: ts,
+            })),
             _ => Ok(None),
         }
+    }
+
+    fn cancel_all_on_disconnect(&mut self) -> Result<usize> {
+        let frame = "{\"id\":\"cod_all\",\"method\":\"openOrders.cancelAll\",\"params\":{}}";
+        self.transport.send_text(frame)?;
+        Ok(1)
     }
 }

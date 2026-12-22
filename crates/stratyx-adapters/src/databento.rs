@@ -8,6 +8,7 @@ use stratyx_data::DbnMboRecord;
 use stratyx_live::{ConnectionHealth, MarketDataFeed};
 
 use crate::AdapterEndpointConfig;
+use crate::signing::sign_databento_cram_response;
 use crate::transport::WireTransport;
 
 /// Public BYOK Databento Live Subscription Gateway (`LSG`) & `DBN` `MBO` stream normalizer (`AD01`).
@@ -47,6 +48,31 @@ impl<T: WireTransport> DatabentoAdapter<T> {
     /// Registers a numeric Databento `instrument_id -> SymbolId` symbology mapping.
     pub fn register_instrument_id(&mut self, instrument_id: u32, symbol: SymbolId) {
         self.instrument_map.insert(instrument_id, symbol);
+    }
+
+    /// Completes Databento Live Subscription Gateway (`LSG`) CRAM challenge-response authentication.
+    ///
+    /// # Errors
+    ///
+    /// Propagates CRAM SHA-256 signing or wire transmission errors.
+    pub fn authenticate_cram(
+        &mut self,
+        cram_challenge: &str,
+        api_key: &str,
+        dataset: &str,
+    ) -> Result<()> {
+        let line = sign_databento_cram_response(api_key, cram_challenge, dataset)?;
+        self.transport.send_text(&line)
+    }
+
+    /// Subscribes to any Databento schema (`"mbo"`, `"mbp-10"`, `"tbbo"`, `"trades"`, `"ohlcv-1s"`).
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn subscribe_schema(&mut self, schema: &str, symbols_csv: &str) -> Result<()> {
+        let frame = format!("schema={schema}|stype_in=raw_symbol|symbols={symbols_csv}\nstart=0\n");
+        self.transport.send_text(&frame)
     }
 
     /// Immutable access to the underlying wire transport.

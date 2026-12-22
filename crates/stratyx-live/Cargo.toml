@@ -17,7 +17,9 @@ schema = [
     "dep:schemars",
     "stratyx-core/schema",
     "stratyx-book/schema",
+    "stratyx-data/schema",
     "stratyx-oms/schema",
+    "stratyx-strategy/schema",
     "stratyx-wire/schema",
 ]
 
@@ -26,7 +28,9 @@ crossbeam-queue.workspace = true
 serde.workspace = true
 stratyx-book.workspace = true
 stratyx-core.workspace = true
+stratyx-data.workspace = true
 stratyx-oms.workspace = true
+stratyx-strategy.workspace = true
 stratyx-wire.workspace = true
 schemars = { workspace = true, optional = true }
 

@@ -16,6 +16,7 @@ default = []
 parallel = ["dep:rayon"]
 schema = [
     "dep:schemars",
+    "stratyx-analytics/schema",
     "stratyx-core/schema",
     "stratyx-book/schema",
     "stratyx-data/schema",
@@ -26,6 +27,7 @@ schema = [
 [dependencies]
 libm.workspace = true
 serde.workspace = true
+stratyx-analytics.workspace = true
 stratyx-book.workspace = true
 stratyx-core.workspace = true
 stratyx-data.workspace = true

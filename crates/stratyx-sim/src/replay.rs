@@ -120,6 +120,93 @@ struct PassiveRestInput {
     emit_accept: bool,
 }
 
+/// Lifecycle state of a tracked passive resting order on the L3 queue timeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum QueueOrderTraceState {
+    /// Order accepted at matching engine and resting in the price-level queue.
+    Resting,
+    /// Queue ahead partially depleted by trades or cancellations.
+    QueueAdvancing,
+    /// Passive maker fill executed.
+    Filled,
+    /// Canceled cleanly prior to full fill.
+    Canceled,
+    /// In-flight cancel lost race to an execution fill (`CancelReject`).
+    CancelRejected,
+}
+
+/// Single observation of a strategy passive order's FIFO queue position (`qty_ahead` / `qty_behind`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct QueueDepletionTracePoint {
+    /// Event timestamp in UNIX nanoseconds.
+    pub timestamp_ns: UnixNanos,
+    /// Strategy client order ID.
+    pub client_order_id: ClientOrderId,
+    /// Resting side.
+    pub side: Side,
+    /// Limit price in integer ticks.
+    pub price_ticks: i64,
+    /// Visible volume strictly ahead of our order in the FIFO queue.
+    pub qty_ahead: i64,
+    /// Remaining unexecuted leaves quantity on our order.
+    pub our_leaves_qty: i64,
+    /// Visible volume resting behind our order at the same price level.
+    pub qty_behind: i64,
+    /// Queue priority percentile (`1.0` at front of queue, `0.0` at back).
+    pub front_priority_ratio: f64,
+    /// Lifecycle state at this observation.
+    pub state: QueueOrderTraceState,
+}
+
+/// Time-bucketed Level-2/Level-3 depth slice for rendering 2D Price × Time Order-Book Heatmaps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct L3DepthHeatmapSnapshot {
+    /// Snapshot timestamp in UNIX nanoseconds.
+    pub timestamp_ns: UnixNanos,
+    /// Top bid prices in integer ticks (best bid first).
+    pub bid_prices: Vec<i64>,
+    /// Aggregated bid depth quantities corresponding to `bid_prices`.
+    pub bid_qtys: Vec<i64>,
+    /// Top ask prices in integer ticks (best ask first).
+    pub ask_prices: Vec<i64>,
+    /// Aggregated ask depth quantities corresponding to `ask_qtys`.
+    pub ask_qtys: Vec<i64>,
+    /// Arithmetic mid-price in ticks.
+    pub mid_ticks: f64,
+    /// Queue-imbalance-weighted microprice in ticks.
+    pub microprice_ticks: f64,
+    /// Strategy signed inventory in lots at this snapshot.
+    pub inventory_lots: i64,
+    /// Mark-to-mid net cumulative PnL in tick-lot units.
+    pub net_pnl_tick_lots: f64,
+}
+
+/// Rich visual replay telemetry emitted alongside [`L3ReplayResult`] for interactive L3 Depth
+/// Heatmaps, Queue-Position Scrubbers, and Market-Maker PnL Attribution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct L3BookReplayBundle {
+    /// Replayed symbol.
+    pub symbol: SymbolId,
+    /// Decimated chronological L3 book depth snapshots (`<= max_snapshots`).
+    pub snapshots: Vec<L3DepthHeatmapSnapshot>,
+    /// Queue-position depletion trajectory across passive strategy orders.
+    pub queue_traces: Vec<QueueDepletionTracePoint>,
+    /// Sampled outbound wire order-entry delays in nanoseconds.
+    pub entry_latencies_ns: Vec<u64>,
+    /// Sampled inbound wire execution-report delays in nanoseconds.
+    pub ack_latencies_ns: Vec<u64>,
+    /// Cumulative gross spread capture vs. mid-at-fill in tick-lot units.
+    pub spread_capture_tick_lots: f64,
+    /// Cumulative net fee/rebate impact in tick-lot units (positive = net rebates earned).
+    pub net_rebate_minus_fee_tick_lots: f64,
+    /// Residual inventory mark-to-market drift in tick-lot units.
+    pub inventory_drift_tick_lots: f64,
+}
+
 /// Summary metrics emitted after replaying a historical or live paper tick stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -151,7 +238,11 @@ pub struct L3ReplaySimulator {
     inventory_lots: i64,
     cash_tick_lots: f64,
     fee_tick_lots: f64,
+    spread_capture_tick_lots: f64,
     cancel_rejects: u64,
+    queue_traces: Vec<QueueDepletionTracePoint>,
+    entry_latencies_ns: Vec<u64>,
+    ack_latencies_ns: Vec<u64>,
 }
 
 impl L3ReplaySimulator {
@@ -175,7 +266,11 @@ impl L3ReplaySimulator {
             inventory_lots: 0,
             cash_tick_lots: 0.0,
             fee_tick_lots: 0.0,
+            spread_capture_tick_lots: 0.0,
             cancel_rejects: 0,
+            queue_traces: Vec::new(),
+            entry_latencies_ns: Vec::new(),
+            ack_latencies_ns: Vec::new(),
         })
     }
 
@@ -197,6 +292,7 @@ impl L3ReplaySimulator {
         post_only: bool,
     ) {
         let delay = self.config.latency.sample_entry_delay(&mut self.rng);
+        self.entry_latencies_ns.push(delay);
         let idx = self.commands.len() as u64;
         self.commands.push(QueuedVenueCommand::SubmitLimit {
             client_order_id,
@@ -215,6 +311,7 @@ impl L3ReplaySimulator {
     /// `strategy_send_ns + order_entry_delay_ns`, the venue emits `CancelRejectedAlreadyFilled`!).
     pub fn submit_cancel(&mut self, strategy_send_ns: UnixNanos, client_order_id: ClientOrderId) {
         let delay = self.config.latency.sample_entry_delay(&mut self.rng);
+        self.entry_latencies_ns.push(delay);
         let idx = self.commands.len() as u64;
         self.commands
             .push(QueuedVenueCommand::Cancel { client_order_id });
@@ -247,14 +344,47 @@ impl L3ReplaySimulator {
         role: LiquidityRole,
     ) {
         let s = side.sign();
+        if let Some(bbo) = self.book.top_of_book() {
+            let mid = bbo.mid_ticks();
+            // Buying below mid or selling above mid captures positive half-spread
+            self.spread_capture_tick_lots += -(s as f64) * ((price.0 as f64) - mid) * (qty.0 as f64);
+        }
         self.inventory_lots = self.inventory_lots.saturating_add(s * qty.0);
         let notional = (price.0 as f64) * (qty.0 as f64);
         self.cash_tick_lots -= (s as f64) * notional;
         self.fee_tick_lots += notional * self.config.fees.rate_for(role);
     }
 
+    fn push_queue_trace(
+        &mut self,
+        timestamp_ns: UnixNanos,
+        client_order_id: ClientOrderId,
+        side: Side,
+        price: PriceTicks,
+        q: RestingQueuePosition,
+        state: QueueOrderTraceState,
+    ) {
+        if self.queue_traces.len() >= 4_096 {
+            return;
+        }
+        let total = (q.qty_ahead.0 + q.our_leaves_qty.0 + q.qty_behind.0).max(1) as f64;
+        let front_priority_ratio = (1.0 - (q.qty_ahead.0 as f64) / total).clamp(0.0, 1.0);
+        self.queue_traces.push(QueueDepletionTracePoint {
+            timestamp_ns,
+            client_order_id,
+            side,
+            price_ticks: price.0,
+            qty_ahead: q.qty_ahead.0,
+            our_leaves_qty: q.our_leaves_qty.0,
+            qty_behind: q.qty_behind.0,
+            front_priority_ratio,
+            state,
+        });
+    }
+
     fn handle_venue_command(&mut self, venue_ns: UnixNanos, cmd: QueuedVenueCommand) {
         let ack_delay = self.config.latency.sample_ack_delay(&mut self.rng);
+        self.ack_latencies_ns.push(ack_delay);
         let delivered_ns = venue_ns.saturating_add_ns(ack_delay);
 
         match cmd {
@@ -342,6 +472,14 @@ impl L3ReplaySimulator {
             }
             QueuedVenueCommand::Cancel { client_order_id } => {
                 if let Some(resting) = self.passive_orders.remove(&client_order_id) {
+                    self.push_queue_trace(
+                        venue_ns,
+                        client_order_id,
+                        resting.side,
+                        resting.price,
+                        resting.queue,
+                        QueueOrderTraceState::Canceled,
+                    );
                     self.filled_or_closed.insert(client_order_id, true);
                     self.enqueue_ack(
                         venue_ns,
@@ -353,6 +491,18 @@ impl L3ReplaySimulator {
                     );
                 } else if self.filled_or_closed.contains_key(&client_order_id) {
                     self.cancel_rejects = self.cancel_rejects.saturating_add(1);
+                    self.push_queue_trace(
+                        venue_ns,
+                        client_order_id,
+                        Side::Buy,
+                        PriceTicks::ZERO,
+                        RestingQueuePosition {
+                            qty_ahead: LotQty::ZERO,
+                            our_leaves_qty: LotQty::ZERO,
+                            qty_behind: LotQty::ZERO,
+                        },
+                        QueueOrderTraceState::CancelRejected,
+                    );
                     self.enqueue_ack(
                         venue_ns,
                         SimulatedOrderAck::CancelRejectedAlreadyFilled {
@@ -383,17 +533,26 @@ impl L3ReplaySimulator {
             .find(|l| l.price == price)
             .map_or(LotQty::ZERO, |l| l.total_qty);
 
+        let init_queue = RestingQueuePosition {
+            qty_ahead: ahead,
+            our_leaves_qty: qty,
+            qty_behind: LotQty::ZERO,
+        };
         self.passive_orders.insert(
             client_order_id,
             ActivePassiveOrder {
                 side,
                 price,
-                queue: RestingQueuePosition {
-                    qty_ahead: ahead,
-                    our_leaves_qty: qty,
-                    qty_behind: LotQty::ZERO,
-                },
+                queue: init_queue,
             },
+        );
+        self.push_queue_trace(
+            venue_ns,
+            client_order_id,
+            side,
+            price,
+            init_queue,
+            QueueOrderTraceState::Resting,
         );
         if emit_accept {
             self.enqueue_ack(
@@ -476,6 +635,22 @@ impl L3ReplaySimulator {
                     }
 
                     for (cid, s, px, fqty) in pending_fills {
+                        let q_snap = self.passive_orders.get(&cid).map_or(
+                            RestingQueuePosition {
+                                qty_ahead: LotQty::ZERO,
+                                our_leaves_qty: LotQty::ZERO,
+                                qty_behind: LotQty::ZERO,
+                            },
+                            |o| o.queue,
+                        );
+                        self.push_queue_trace(
+                            timestamps.ts_event,
+                            cid,
+                            s,
+                            px,
+                            q_snap,
+                            QueueOrderTraceState::Filled,
+                        );
                         self.record_accounting(s, px, fqty, LiquidityRole::Maker);
                         self.enqueue_ack(
                             timestamps.ts_event,
@@ -506,6 +681,21 @@ impl L3ReplaySimulator {
     ///
     /// Propagates [`L3SlabBook`] errors if malformed events are encountered.
     pub fn run_events(&mut self, events: &[BookEvent]) -> Result<L3ReplayResult> {
+        let (res, _) = self.run_events_with_telemetry(events, 0)?;
+        Ok(res)
+    }
+
+    /// Runs the discrete-event replay over `events` while capturing up to `max_snapshots` L3 depth
+    /// heatmap frames, queue-depletion traces, wire-latency samples, and maker PnL decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Propagates [`L3SlabBook`] errors if malformed events are encountered.
+    pub fn run_events_with_telemetry(
+        &mut self,
+        events: &[BookEvent],
+        max_snapshots: usize,
+    ) -> Result<(L3ReplayResult, L3BookReplayBundle)> {
         for (idx, ev) in events.iter().enumerate() {
             let ts = match *ev {
                 BookEvent::AddOrder { timestamps, .. }
@@ -522,6 +712,15 @@ impl L3ReplaySimulator {
             );
         }
 
+        let stride = if max_snapshots == 0 || events.is_empty() {
+            usize::MAX
+        } else {
+            (events.len() / max_snapshots.max(1)).max(1)
+        };
+        let mut snapshots = Vec::with_capacity(max_snapshots.min(events.len()));
+        let mut bid_buf = [stratyx_book::BookLevel::default(); 10];
+        let mut ask_buf = [stratyx_book::BookLevel::default(); 10];
+
         let mut processed = 0_u64;
         while let Some(sim_ev) = self.scheduler.pop_next() {
             match sim_ev.payload {
@@ -530,6 +729,31 @@ impl L3ReplaySimulator {
                         self.apply_market_event_to_queues(ev);
                         let _ = self.book.apply_event(ev);
                         processed = processed.saturating_add(1);
+
+                        if stride != usize::MAX
+                            && ((processed as usize).is_multiple_of(stride)
+                                || snapshots.is_empty())
+                            && snapshots.len() < max_snapshots
+                            && let Some(bbo) = self.book.top_of_book()
+                        {
+                            let nb = self.book.depth_levels(Side::Buy, &mut bid_buf);
+                            let na = self.book.depth_levels(Side::Sell, &mut ask_buf);
+                            let mid = bbo.mid_ticks();
+                            let mark_pnl = self.cash_tick_lots
+                                + (self.inventory_lots as f64) * mid
+                                - self.fee_tick_lots;
+                            snapshots.push(L3DepthHeatmapSnapshot {
+                                timestamp_ns: sim_ev.timestamp_ns,
+                                bid_prices: bid_buf[..nb].iter().map(|l| l.price.0).collect(),
+                                bid_qtys: bid_buf[..nb].iter().map(|l| l.total_qty.0).collect(),
+                                ask_prices: ask_buf[..na].iter().map(|l| l.price.0).collect(),
+                                ask_qtys: ask_buf[..na].iter().map(|l| l.total_qty.0).collect(),
+                                mid_ticks: mid,
+                                microprice_ticks: bbo.microprice_ticks(),
+                                inventory_lots: self.inventory_lots,
+                                net_pnl_tick_lots: mark_pnl,
+                            });
+                        }
                     }
                 }
                 SimEventPayload::VenueOrderArrival { command_index } => {
@@ -547,16 +771,29 @@ impl L3ReplaySimulator {
         }
 
         let mark_px = self.book.top_of_book().map_or(0.0, |bbo| bbo.mid_ticks());
-        let net_pnl =
-            self.cash_tick_lots + (self.inventory_lots as f64) * mark_px - self.fee_tick_lots;
+        let gross_trading_pnl = self.cash_tick_lots + (self.inventory_lots as f64) * mark_px;
+        let net_rebate_minus_fee = -self.fee_tick_lots;
+        let net_pnl = gross_trading_pnl + net_rebate_minus_fee;
+        let inventory_drift = gross_trading_pnl - self.spread_capture_tick_lots;
 
-        Ok(L3ReplayResult {
+        let result = L3ReplayResult {
             events_processed: processed,
             delivered_acks: self.delivered.clone(),
             final_inventory_lots: LotQty(self.inventory_lots),
             net_pnl_tick_lots: net_pnl,
             cancel_reject_race_count: self.cancel_rejects,
-        })
+        };
+        let bundle = L3BookReplayBundle {
+            symbol: self.book.symbol(),
+            snapshots,
+            queue_traces: self.queue_traces.clone(),
+            entry_latencies_ns: self.entry_latencies_ns.clone(),
+            ack_latencies_ns: self.ack_latencies_ns.clone(),
+            spread_capture_tick_lots: self.spread_capture_tick_lots,
+            net_rebate_minus_fee_tick_lots: net_rebate_minus_fee,
+            inventory_drift_tick_lots: inventory_drift,
+        };
+        Ok((result, bundle))
     }
 }
 

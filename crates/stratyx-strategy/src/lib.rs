@@ -17,7 +17,9 @@ pub mod market_making;
 pub mod options_mm;
 pub mod pipeline;
 pub mod portfolio_bridge;
+pub mod templates;
 pub mod traits;
+pub mod valuation_bridge;
 
 pub use crypto_quant::{
     ActionShieldedRlPolicy, KalmanPairsSignal, PerpFundingBasisQuoter, RawRlQuoteAction,
@@ -36,4 +38,11 @@ pub use pipeline::{
     RiskOverlayConfig, UniverseCandidate, UniverseFilterConfig,
 };
 pub use portfolio_bridge::{PortfolioTargetSource, TargetAllocation};
+pub use templates::{
+    SpeedRegime, StrategyArchetype, StrategyTemplateDescriptor, TemplateParamSpec,
+    canonical_strategy_templates,
+};
 pub use traits::{OrderCommand, Strategy, StrategyContext};
+pub use valuation_bridge::{
+    AnalyticalMultiAssetValuator, InstrumentValuation, MultiAssetValuationSource,
+};

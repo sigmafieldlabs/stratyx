@@ -204,6 +204,55 @@ impl<T: WireTransport> FixExecutionAdapter<T> {
         let n = encode_fix_heartbeat(&hdr, test_req_id, &mut buf)?;
         self.transport.send_bytes(&buf[..n])
     }
+
+    /// Transmits an institutional `OrderCancelReplaceRequest (35=G)` modifying price and/or quantity
+    /// on a working order (`orig_cl_ord_id -> new_cl_ord_id`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Validation`] if `orig_cl_ord_id` is not tracked in `working_orders`.
+    pub fn amend_order(
+        &mut self,
+        orig_cl_ord_id: ClientOrderId,
+        new_cl_ord_id: ClientOrderId,
+        new_limit_price: PriceTicks,
+        new_qty: LotQty,
+    ) -> Result<()> {
+        let Some(&(sym, side)) = self.working_orders.get(&orig_cl_ord_id) else {
+            return Err(Error::invalid(
+                "fix.amend_orig_cl_ord_id",
+                "cannot encode FIX OrderCancelReplaceRequest (35=G) for unknown ClientOrderId",
+            ));
+        };
+        let side_c = match side {
+            Side::Buy => '1',
+            Side::Sell => '2',
+        };
+        let px = self.tick_scale.ticks_to_price_f64(new_limit_price);
+        let extra = format!(
+            "11={}\x0141={}\x0155={sym}\x0154={side_c}\x0138={}\x0140=2\x0144={px:.prec$}\x01",
+            new_cl_ord_id.0,
+            orig_cl_ord_id.0,
+            new_qty.0,
+            prec = self.tick_scale.decimals() as usize
+        );
+        let frame = self.encode_admin_frame("G", &extra);
+        self.transport.send_bytes(&frame)?;
+        self.working_orders.remove(&orig_cl_ord_id);
+        self.working_orders.insert(new_cl_ord_id, (sym, side));
+        Ok(())
+    }
+
+    /// Transmits a `RequestForPositions (35=AN)` frame for startup position reconciliation.
+    ///
+    /// # Errors
+    ///
+    /// Propagates transport send errors.
+    pub fn request_startup_positions(&mut self, account_code: &str, req_id: &str) -> Result<()> {
+        let extra = format!("710={req_id}\x01724=0\x011={account_code}\x01");
+        let frame = self.encode_admin_frame("AN", &extra);
+        self.transport.send_bytes(&frame)
+    }
 }
 
 impl<T: WireTransport> ExecutionGateway for FixExecutionAdapter<T> {

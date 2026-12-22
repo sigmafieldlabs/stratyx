@@ -2856,7 +2856,9 @@ dependencies = [
  "serde",
  "stratyx-book",
  "stratyx-core",
+ "stratyx-data",
  "stratyx-oms",
+ "stratyx-strategy",
  "stratyx-wire",
 ]
 
@@ -2917,6 +2919,7 @@ dependencies = [
  "rayon",
  "schemars",
  "serde",
+ "stratyx-analytics",
  "stratyx-book",
  "stratyx-core",
  "stratyx-data",

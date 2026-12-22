@@ -15,8 +15,10 @@ use crate::time::UnixNanos;
 pub enum AssetClass {
     /// Cash equities and exchange-traded funds.
     Equity,
-    /// Spot commodities or digital assets.
+    /// Spot digital assets or physical bullion/cash underlyings.
     Spot,
+    /// Energy, metals, and agricultural commodities.
+    Commodity,
     /// Listed dated futures contracts.
     Future,
     /// Foreign-exchange spot, forward, or NDF instruments.
@@ -162,8 +164,90 @@ pub struct AmmPoolSpec {
     pub tick_spacing: i32,
 }
 
+/// Listed dated futures contract specification across Equity Index, Rates, FX, Commodities, and Crypto.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct DatedFuturesSpec {
+    /// Underlying spot, rate, or commodity symbol.
+    pub underlying: SymbolId,
+    /// Contract expiration / last-trade timestamp in UNIX nanoseconds.
+    pub expiry_ns: UnixNanos,
+    /// Point-value contract multiplier (e.g. `50.0` for `ES`, `1000.0` for `CL`).
+    pub contract_multiplier: f64,
+    /// Initial exchange margin requirement in tenths-of-bps of notional.
+    pub initial_margin_bps: Bps,
+    /// Maintenance margin requirement in tenths-of-bps of notional.
+    pub maintenance_margin_bps: Bps,
+    /// Annualized net storage minus convenience yield (or financing carry) in tenths-of-bps.
+    pub net_carry_bps: Bps,
+}
+
+/// Sovereign or corporate fixed-income bond specification (`Clean`/`Dirty` price & `DV01`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct FixedIncomeBondSpec {
+    /// Annual fixed coupon rate in tenths-of-bps (e.g. `4250` = `425.0 bps` = `4.25%`).
+    pub coupon_bps: Bps,
+    /// Maturity timestamp in UNIX nanoseconds.
+    pub maturity_ns: UnixNanos,
+    /// Coupon payment frequency per year (`1`, `2`, or `4`).
+    pub payments_per_year: u8,
+    /// `true` if venue quotes clean price excluding accrued interest.
+    pub clean_price_quoted: bool,
+    /// Par redemption face value (typically `100.0` or `1_000.0`).
+    pub face_value: f64,
+}
+
+/// Vanilla OIS or IBOR Fixed-vs-Floating Interest Rate Swap specification.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct InterestRateSwapSpec {
+    /// `true` for Pay-Fixed / Receive-Floating; `false` for Receive-Fixed / Pay-Floating.
+    pub pay_fixed: bool,
+    /// Fixed leg coupon rate in tenths-of-bps.
+    pub fixed_rate_bps: Bps,
+    /// Floating leg index spread in tenths-of-bps.
+    pub float_spread_bps: Bps,
+    /// Swap maturity timestamp in UNIX nanoseconds.
+    pub maturity_ns: UnixNanos,
+    /// Contract notional in currency units.
+    pub notional: f64,
+}
+
+/// Single-name or index Credit Default Swap (`CDS` / `CDX` / `iTraxx`) specification.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct CreditCdsSpec {
+    /// Reference entity or credit index symbol.
+    pub reference_entity: SymbolId,
+    /// Standard running coupon in tenths-of-bps (`1000` = `100 bps` IG, `5000` = `500 bps` HY).
+    pub running_coupon_bps: Bps,
+    /// Assumed recovery rate in tenths-of-bps (`40000` = `40.0%`).
+    pub recovery_rate_bps: Bps,
+    /// Protection maturity timestamp in UNIX nanoseconds.
+    pub maturity_ns: UnixNanos,
+    /// `true` when buying credit protection (short credit risk).
+    pub buy_protection: bool,
+    /// Protection notional in currency units.
+    pub notional: f64,
+}
+
+/// Deliverable FX Forward or Non-Deliverable Forward (`NDF`) specification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct FxForwardSpec {
+    /// Base currency ISO code (`EUR`, `GBP`, `USD`, ...).
+    pub base_ccy: SymbolId,
+    /// Quote currency ISO code (`USD`, `JPY`, `CNH`, ...).
+    pub quote_ccy: SymbolId,
+    /// Value / settlement date in UNIX nanoseconds.
+    pub settlement_ns: UnixNanos,
+    /// `true` for cash-settled Non-Deliverable Forwards (`NDF`).
+    pub is_ndf: bool,
+}
+
 /// Complete canonical instrument definition registered in the engine catalog.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct InstrumentSpec {
     /// Instrument symbol identifier.
@@ -177,11 +261,58 @@ pub struct InstrumentSpec {
     /// Dynamic piecewise tick-size ladder.
     pub tick_ladder: TickLadder,
     /// Optional single-option contract metadata.
+    #[serde(default)]
     pub option: Option<OptionContractSpec>,
     /// Optional multi-leg option combo metadata.
+    #[serde(default)]
     pub multi_leg: Option<MultiLegOptionSpec>,
     /// Optional perpetual swap metadata.
+    #[serde(default)]
     pub perpetual: Option<CryptoPerpetualSpec>,
     /// Optional on-chain AMM pool metadata.
+    #[serde(default)]
     pub amm_pool: Option<AmmPoolSpec>,
+    /// Optional dated futures contract metadata.
+    #[serde(default)]
+    pub dated_future: Option<DatedFuturesSpec>,
+    /// Optional fixed-income bond metadata.
+    #[serde(default)]
+    pub bond: Option<FixedIncomeBondSpec>,
+    /// Optional interest-rate swap metadata.
+    #[serde(default)]
+    pub irs: Option<InterestRateSwapSpec>,
+    /// Optional credit default swap metadata.
+    #[serde(default)]
+    pub cds: Option<CreditCdsSpec>,
+    /// Optional FX forward / NDF metadata.
+    #[serde(default)]
+    pub fx_forward: Option<FxForwardSpec>,
+}
+
+impl InstrumentSpec {
+    /// Creates a standard cash equity or spot instrument specification.
+    #[must_use]
+    pub fn cash_or_equity(
+        symbol: SymbolId,
+        venue: VenueId,
+        asset_class: AssetClass,
+        scale: TickScale,
+    ) -> Self {
+        Self {
+            symbol,
+            venue,
+            asset_class,
+            scale,
+            tick_ladder: TickLadder::uniform(),
+            option: None,
+            multi_leg: None,
+            perpetual: None,
+            amm_pool: None,
+            dated_future: None,
+            bond: None,
+            irs: None,
+            cds: None,
+            fx_forward: None,
+        }
+    }
 }

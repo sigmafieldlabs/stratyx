@@ -22,7 +22,8 @@ pub use error::{Error, Result, ValidationIssue, ValidationReport};
 pub use fixed::{Bps, LotQty, PriceTicks, TickLadder, TickRule, TickScale};
 pub use ids::{AccountId, ClientOrderId, StrategyId, SymbolId, VenueId, VenueOrderId};
 pub use instrument::{
-    AmmCurveKind, AmmPoolSpec, AssetClass, CryptoPerpetualSpec, InstrumentSpec, MultiLegOptionSpec,
+    AmmCurveKind, AmmPoolSpec, AssetClass, CreditCdsSpec, CryptoPerpetualSpec, DatedFuturesSpec,
+    FixedIncomeBondSpec, FxForwardSpec, InstrumentSpec, InterestRateSwapSpec, MultiLegOptionSpec,
     OptionContractSpec, OptionLeg, OptionRight, SettlementStyle,
 };
 pub use time::{Clock, EventTimestamps, ManualClock, SimClock, UnixNanos};

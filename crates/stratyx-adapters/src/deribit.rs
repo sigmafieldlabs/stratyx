@@ -1,6 +1,8 @@
 //! Deribit (Crypto Options, Multi-Leg Combos, Perpetuals & `Mass-Quote Protection` JSON-RPC 2.0)
 //! public BYOK adapter (`AD05`).
 
+use std::collections::VecDeque;
+
 use serde::Deserialize;
 use stratyx_book::BookEvent;
 use stratyx_core::{
@@ -45,6 +47,8 @@ struct DeribitBookData {
     timestamp: u64,
     #[serde(default)]
     bids: Vec<[serde_json::Value; 3]>,
+    #[serde(default)]
+    asks: Vec<[serde_json::Value; 3]>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -69,18 +73,55 @@ pub struct DeribitAdapter<T: WireTransport> {
     transport: T,
     tick_scale: TickScale,
     rpc_id: u64,
+    pending_events: VecDeque<BookEvent>,
 }
 
 impl<T: WireTransport> DeribitAdapter<T> {
     /// Creates a [`DeribitAdapter`].
     #[must_use]
-    pub const fn new(config: AdapterEndpointConfig, transport: T, tick_scale: TickScale) -> Self {
+    pub fn new(config: AdapterEndpointConfig, transport: T, tick_scale: TickScale) -> Self {
         Self {
             config,
             transport,
             tick_scale,
             rpc_id: 1,
+            pending_events: VecDeque::new(),
         }
+    }
+
+    /// Transmits `public/auth` (`client_credentials`) and arms `public/set_heartbeat`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn authenticate_client_credentials(
+        &mut self,
+        client_id: &str,
+        client_secret: &str,
+    ) -> Result<()> {
+        let id = self.next_id();
+        let auth = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"public/auth\",\"params\":{{\"grant_type\":\"client_credentials\",\"client_id\":\"{client_id}\",\"client_secret\":\"{client_secret}\"}}}}"
+        );
+        self.transport.send_text(&auth)?;
+        let hb_id = self.next_id();
+        let hb = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{hb_id},\"method\":\"public/set_heartbeat\",\"params\":{{\"interval\":15}}}}"
+        );
+        self.transport.send_text(&hb)
+    }
+
+    /// Arms exchange-side `private/enable_cancel_on_disconnect` for connection-drop safety.
+    ///
+    /// # Errors
+    ///
+    /// Propagates wire send errors.
+    pub fn enable_cancel_on_disconnect(&mut self) -> Result<()> {
+        let id = self.next_id();
+        let rpc = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"private/enable_cancel_on_disconnect\",\"params\":{{\"scope\":\"connection\"}}}}"
+        );
+        self.transport.send_text(&rpc)
     }
 
     /// Bound endpoint configuration.
@@ -177,34 +218,60 @@ impl<T: WireTransport> MarketDataFeed for DeribitAdapter<T> {
     }
 
     fn poll_next_event(&mut self) -> Result<Option<BookEvent>> {
+        if let Some(ev) = self.pending_events.pop_front() {
+            return Ok(Some(ev));
+        }
         let Some(raw) = self.transport.recv_text()? else {
             return Ok(None);
         };
+        if raw.contains("\"type\":\"test_request\"") {
+            let id = self.next_id();
+            let reply = format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"public/test\",\"params\":{{}}}}"
+            );
+            self.transport.send_text(&reply)?;
+            return Ok(None);
+        }
         let notif: DeribitBookNotification =
             serde_json::from_str(&raw).map_err(|e| Error::ProtocolDecode {
                 protocol: "DERIBIT_WS",
                 reason: e.to_string(),
             })?;
-        if notif.method != "subscription" || notif.params.data.bids.is_empty() {
+        if notif.method != "subscription" {
             return Ok(None);
         }
         let sym = SymbolId::new(&notif.params.data.instrument_name)?;
-        let entry = &notif.params.data.bids[0];
-        let px_f = entry[1].as_f64().unwrap_or(0.0);
-        let qty_f = entry[2].as_f64().unwrap_or(0.0);
         let ts = UnixNanos(notif.params.data.timestamp.saturating_mul(1_000_000));
-        Ok(Some(BookEvent::UpdateLevel {
-            symbol: sym,
-            side: Side::Buy,
-            price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
-            total_qty: LotQty(libm::round(qty_f) as i64),
-            order_count: u32::from(qty_f > 0.0),
-            timestamps: EventTimestamps {
-                ts_event: ts,
-                ts_wire: ts,
-                ts_local: ts,
-            },
-        }))
+        let timestamps = EventTimestamps {
+            ts_event: ts,
+            ts_wire: ts,
+            ts_local: ts,
+        };
+        for entry in &notif.params.data.bids {
+            let px_f = entry[1].as_f64().unwrap_or(0.0);
+            let qty_f = entry[2].as_f64().unwrap_or(0.0);
+            self.pending_events.push_back(BookEvent::UpdateLevel {
+                symbol: sym,
+                side: Side::Buy,
+                price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
+                total_qty: LotQty(libm::round(qty_f) as i64),
+                order_count: u32::from(qty_f > 0.0),
+                timestamps,
+            });
+        }
+        for entry in &notif.params.data.asks {
+            let px_f = entry[1].as_f64().unwrap_or(0.0);
+            let qty_f = entry[2].as_f64().unwrap_or(0.0);
+            self.pending_events.push_back(BookEvent::UpdateLevel {
+                symbol: sym,
+                side: Side::Sell,
+                price: self.tick_scale.price_f64_to_ticks_nearest(px_f)?,
+                total_qty: LotQty(libm::round(qty_f) as i64),
+                order_count: u32::from(qty_f > 0.0),
+                timestamps,
+            });
+        }
+        Ok(self.pending_events.pop_front())
     }
 }
 

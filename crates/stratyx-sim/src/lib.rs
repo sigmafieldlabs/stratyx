@@ -9,6 +9,7 @@
 
 pub mod event_loop;
 pub mod latency;
+pub mod mft_simulator;
 pub mod multi_venue;
 pub mod queue;
 pub mod replay;
@@ -19,12 +20,18 @@ pub use event_loop::{
     VectorBacktestConfig, evaluate_vector_sweep, run_multi_asset_backtest,
 };
 pub use latency::{DeterministicRng, LatencyProfile};
+pub use mft_simulator::{
+    MftSimulatedFill, MftSimulationConfig, MftSimulationResult, MultiAssetEventSimulator,
+};
 pub use multi_venue::{
     MultiVenueFeedEvent, MultiVenueReplayResult, MultiVenueSimulator, VenueEndpointConfig,
     VenueSymbolKey,
 };
 pub use queue::{QueueDepletionModel, RestingQueuePosition};
-pub use replay::{L3ReplayConfig, L3ReplayResult, L3ReplaySimulator, SimulatedOrderAck};
+pub use replay::{
+    L3BookReplayBundle, L3DepthHeatmapSnapshot, L3ReplayConfig, L3ReplayResult, L3ReplaySimulator,
+    QueueDepletionTracePoint, QueueOrderTraceState, SimulatedOrderAck,
+};
 pub use walk_forward::{
     ValidationSplitMode, WalkForwardFoldSummary, WalkForwardValidationResult,
     run_walk_forward_validation,

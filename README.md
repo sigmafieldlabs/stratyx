@@ -369,6 +369,38 @@ let step = runner.step_once(UnixNanos(1_000))?;
 
 </details>
 
+## Performance, latency and zero-allocation benchmarks
+
+Every steady-state order-book, matching-engine, wire-codec, microstructure-signal,
+quoter, and pre-trade risk-gate hot path is audited in CI by a thread-isolated
+`GlobalAlloc` counter ([tools/alloc-audit](tools/alloc-audit)) asserting **`0`
+dynamic heap allocations per tick**, while all published crates enforce
+`unsafe_code = "forbid"`.
+
+Single-threaded Criterion (`bench` profile, `rustc 1.93`, Apple M2):
+
+| Benchmark | Median (`p50`) | `p99` | Single-Core Throughput | Hot-Path Heap Allocs |
+| --- | :---: | :---: | :---: | :---: |
+| `CME MDP 3.0 SBE` zero-copy decode (`BookEvent`) | `4.0 ns` | `5.0 ns` | `~248M msgs/s` | `0` |
+| `MoldUDP64` + `NASDAQ ITCH 5.0` decode (`BookEvent`) | `7.2 ns` | `8.7 ns` | `~138M msgs/s` | `0` |
+| `L3SlabBook` add + BBO + cancel (`128` L3 ops) | `871 ns` (`6.8 ns/op`) | `1.44 µs` | `~147M L3 ops/s` | `0` |
+| Price-time `FIFO` 8-level book sweep (`200` lots) | `271 ns` | `536 ns` | `~3.69M sweeps/s` | `0` |
+| Contingent trailing-stop ratchet + trigger fill | `270 ns` | `342 ns` | `~3.71M triggers/s` | `0` |
+| **In-memory Tick-to-Trade** (`ITCH 5.0` bytes → `L3SlabBook` → `Hawkes` + `Kalman` + `Avellaneda–Stoikov` → `PreTradeRiskGate` → stack `FIX 4.4` bytes) | **`205 ns`** | **`264 ns`** | **`~4.87M cycles/s`** | **`0`** |
+| Closed-form `Almgren–Chriss` schedule (`50` slices) | `689 ns` | `779 ns` | `~1.45M solves/s` | `1` (`Vec<f64>`) |
+| Closed-loop reactive L3 MBO session (`610` events, wire latency + exact FIFO queue) | `697 µs` (`1.14 µs/ev`) | `932 µs` | `~875K L3 events/s` | Pre-sized arena |
+| Multi-asset vector sweep (`24` trials × `252 × 8` bars + $\sqrt{Q/\text{ADV}}$ impact) | `58.9 µs` | `82.7 µs` | `~407K backtests/s` (`~821M` bar-steps/s) | Vectorized batch |
+| Rolling walk-forward OOS audit (`24` trials, `252 × 8` universe) | `428 µs` | `502 µs` | `~2,340 audits/s` | Vectorized batch |
+
+Reproduce on your own hardware:
+
+```sh
+cargo test -p stratyx-alloc-audit
+cargo bench -p stratyx --bench tick_to_trade
+cargo bench -p stratyx-book --bench orderbook
+cargo bench -p stratyx-sim --bench sweep
+```
+
 ## What is included
 
 **Order books, matching engines and exchange rules**

@@ -29,7 +29,7 @@ Stratyx enforces institutional verification gates across numerical accuracy, acc
   - Closed-form Almgren–Chriss discrete Euler–Lagrange optimality, monotonic convergence to TWAP as $\lambda \to 0^+$, and exact boundary inventory conservation for coupled cross-impact matrix schedules.
 - **TCA & Alpha Overfitting Invariants (`crates/stratyx-analytics/tests/proptest_tca_and_alpha.rs`):**
   - Perold 4-part Implementation Shortfall exact telescoping conservation (`delay + realized + opportunity + fees == total`), `CVaR >= VaR` across arbitrary return series, and `PSR` / `DSR` / `CSCV-PBO` probability bounds.
-- **Throughput Benchmarks (`benches/`):** Criterion micro-benchmarks in `crates/stratyx-book/benches/orderbook.rs` and `crates/stratyx-sim/benches/sweep.rs`.
+- **Throughput & Tick-to-Trade Latency Benchmarks (`benches/`):** Criterion benchmarks in `crates/stratyx/benches/tick_to_trade.rs` (end-to-end wire-to-wire `ITCH 5.0 -> L3SlabBook -> Hawkes/Kalman/Avellaneda-Stoikov -> PreTradeRiskGate -> FIX 4.4`, `CME MDP 3.0 SBE` decode, `Almgren-Chriss`, and closed-loop reactive L3 MBO replay), `crates/stratyx-book/benches/orderbook.rs`, and `crates/stratyx-sim/benches/sweep.rs`.
 
 ## 4. Analytical & Published Reference Benchmarks
 

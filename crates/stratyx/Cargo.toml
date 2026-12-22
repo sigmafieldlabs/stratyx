@@ -55,8 +55,15 @@ stratyx-wire.workspace = true
 stratyx-live = { workspace = true, optional = true }
 stratyx-adapters = { workspace = true, optional = true }
 
+[dev-dependencies]
+criterion.workspace = true
+
 [lints]
 workspace = true
+
+[[bench]]
+name = "tick_to_trade"
+harness = false
 
 [[example]]
 name = "live_paper_oems"

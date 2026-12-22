@@ -57,23 +57,25 @@ fn fifo_matching_sweep(criterion: &mut Criterion) {
     ) else {
         return;
     };
+    let _ = book.set_anchor_price(PriceTicks(50_000));
     let mut engine = MatchingEngine::with_capacity(MatchingAlgorithm::PriceTimeFifo, 128);
     let mut fills = [MatchFill::default(); 32];
+    let mut seq = 1_u64;
 
     criterion.bench_function("fifo_match_8_resting_levels", |bencher| {
         bencher.iter(|| {
-            book.clear();
-            let _ = book.set_anchor_price(PriceTicks(50_000));
+            let base = seq;
+            seq = seq.wrapping_add(16);
             for lvl in 1..=8_u64 {
                 let _ = book.add_order(
-                    VenueOrderId(lvl),
+                    VenueOrderId(base + lvl),
                     Side::Sell,
                     PriceTicks(50_000 + lvl as i64),
                     LotQty(25),
                 );
             }
             let incoming = IncomingOrder {
-                order_id: VenueOrderId(999),
+                order_id: VenueOrderId(base + 9),
                 account_id: AccountId(1),
                 side: Side::Buy,
                 limit_price: Some(PriceTicks(50_010)),
@@ -100,17 +102,24 @@ fn contingent_stop_sweep(criterion: &mut Criterion) {
     ) else {
         return;
     };
+    let _ = book.set_anchor_price(PriceTicks(65_000));
     let mut engine = MatchingEngine::with_capacity(MatchingAlgorithm::PriceTimeFifo, 64);
+    let mut cbook = ContingentOrderBook::new();
+    let mut seq = 1_u64;
 
     criterion.bench_function("contingent_trailing_stop_update", |bencher| {
         bencher.iter(|| {
-            book.clear();
-            let _ = book.set_anchor_price(PriceTicks(65_000));
-            let _ = book.add_order(VenueOrderId(1), Side::Buy, PriceTicks(64_950), LotQty(50));
-            let mut cbook = ContingentOrderBook::new();
+            let base = seq;
+            seq = seq.wrapping_add(4);
+            let _ = book.add_order(
+                VenueOrderId(base),
+                Side::Buy,
+                PriceTicks(64_950),
+                LotQty(10),
+            );
             let _ = cbook.submit_contingent(
                 ContingentOrder {
-                    order_id: VenueOrderId(10),
+                    order_id: VenueOrderId(base + 1),
                     account_id: AccountId(2),
                     side: Side::Sell,
                     qty: LotQty(10),

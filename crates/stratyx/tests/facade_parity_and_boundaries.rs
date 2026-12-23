@@ -678,10 +678,22 @@ fn mft_simulator_l3_heatmap_templates_and_multi_asset_valuation_pass() -> Result
     // 1. Canonical 16 strategy templates cover all 4 archetypes
     let tpls = canonical_strategy_templates();
     assert_eq!(tpls.len(), 16);
-    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::AgencyExecution));
-    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::MarketMaking));
-    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::ProprietaryAlpha));
-    assert!(tpls.iter().any(|t| t.archetype == StrategyArchetype::MachineLearning));
+    assert!(
+        tpls.iter()
+            .any(|t| t.archetype == StrategyArchetype::AgencyExecution)
+    );
+    assert!(
+        tpls.iter()
+            .any(|t| t.archetype == StrategyArchetype::MarketMaking)
+    );
+    assert!(
+        tpls.iter()
+            .any(|t| t.archetype == StrategyArchetype::ProprietaryAlpha)
+    );
+    assert!(
+        tpls.iter()
+            .any(|t| t.archetype == StrategyArchetype::MachineLearning)
+    );
 
     // 2. Multi-product datasets & L3 depth heatmap bundle
     let crypto_feed = datasets::l3_crypto_perp_feed()?;
@@ -702,8 +714,12 @@ fn mft_simulator_l3_heatmap_templates_and_multi_asset_valuation_pass() -> Result
     // 3. Analytical multi-asset valuation across Bond DV01, Swap DV01, and CDS CS01
     let val = AnalyticalMultiAssetValuator::new(0.0425);
     let scale = TickScale::standard_decimals(2)?;
-    let mut bond_spec =
-        InstrumentSpec::cash_or_equity(SymbolId::new("UST10Y")?, VenueId(1), AssetClass::Rates, scale);
+    let mut bond_spec = InstrumentSpec::cash_or_equity(
+        SymbolId::new("UST10Y")?,
+        VenueId(1),
+        AssetClass::Rates,
+        scale,
+    );
     bond_spec.bond = Some(stratyx::core::FixedIncomeBondSpec {
         coupon_bps: Bps(4250),
         maturity_ns: UnixNanos(2_000_000_000_000_000_000),
@@ -711,7 +727,12 @@ fn mft_simulator_l3_heatmap_templates_and_multi_asset_valuation_pass() -> Result
         clean_price_quoted: true,
         face_value: 100.0,
     });
-    let bv = val.value_instrument(&bond_spec, 98.50, 0.0425, UnixNanos(1_700_000_000_000_000_000))?;
+    let bv = val.value_instrument(
+        &bond_spec,
+        98.50,
+        0.0425,
+        UnixNanos(1_700_000_000_000_000_000),
+    )?;
     assert!(bv.dv01 < 0.0);
 
     // 4. MultiAssetEventSimulator (`MFT`) over 9-clock resampled bars

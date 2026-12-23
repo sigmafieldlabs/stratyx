@@ -120,8 +120,7 @@ impl MultiAssetValuationSource for AnalyticalMultiAssetValuator {
             let ytm = if market_quote > 2.0 {
                 // `market_quote` is clean bond price (e.g. 98.50 on 100 par); approximate YTM
                 let face = bond.face_value.max(1.0);
-                ((coupon_rate * face + (face - market_quote) / tau)
-                    / (0.5 * (face + market_quote)))
+                ((coupon_rate * face + (face - market_quote) / tau) / (0.5 * (face + market_quote)))
                     .max(0.0001)
             } else {
                 market_quote.max(0.0001)
@@ -173,8 +172,7 @@ impl MultiAssetValuationSource for AnalyticalMultiAssetValuator {
             } else {
                 market_quote
             };
-            let fixed_rate =
-                irs.fixed_rate_bps.as_fraction() - irs.float_spread_bps.as_fraction();
+            let fixed_rate = irs.fixed_rate_bps.as_fraction() - irs.float_spread_bps.as_fraction();
             let annuity = if par_rate.abs() > 1e-6 {
                 (1.0 - libm::exp(-par_rate * tau)) / par_rate
             } else {

@@ -538,10 +538,9 @@ impl MultiVenueSimulator {
                         client_order_id: cid,
                         key,
                         side: entry_side,
-                        order_type: entry_limit_price
-                            .map_or(OrderType::Market, |limit_price| OrderType::Limit {
-                                limit_price,
-                            }),
+                        order_type: entry_limit_price.map_or(OrderType::Market, |limit_price| {
+                            OrderType::Limit { limit_price }
+                        }),
                         qty,
                         tif: TimeInForce::Gtc,
                         flags: OrderFlags::default(),

@@ -397,7 +397,10 @@ impl Feed {
         }
 
         let start_ts = event_timestamp(&self.events[0]).0;
-        let end_ts = self.events.last().map_or(start_ts, |e| event_timestamp(e).0);
+        let end_ts = self
+            .events
+            .last()
+            .map_or(start_ts, |e| event_timestamp(e).0);
         let span_ts = end_ts.saturating_sub(start_ts).max(1);
         for (i, row) in blotter.iter().enumerate() {
             let approx_ts = start_ts + (span_ts * (i as u64 + 1)) / (blotter.len().max(1) as u64);
@@ -421,13 +424,17 @@ impl Feed {
         }
 
         let (spread_cap, rebate_fee, inv_drift) =
-            replay.results.tearsheet.as_ref().map_or((0.0, 0.0, 0.0), |t| {
-                (
-                    t.total_spread_capture_cash * self.price_scale,
-                    t.total_rebate_fee_cash * self.price_scale,
-                    t.total_inventory_pnl_cash * self.price_scale,
-                )
-            });
+            replay
+                .results
+                .tearsheet
+                .as_ref()
+                .map_or((0.0, 0.0, 0.0), |t| {
+                    (
+                        t.total_spread_capture_cash * self.price_scale,
+                        t.total_rebate_fee_cash * self.price_scale,
+                        t.total_inventory_pnl_cash * self.price_scale,
+                    )
+                });
         Ok(L3BookReplayBundle {
             symbol: self.symbol,
             snapshots,

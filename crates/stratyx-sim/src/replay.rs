@@ -347,7 +347,8 @@ impl L3ReplaySimulator {
         if let Some(bbo) = self.book.top_of_book() {
             let mid = bbo.mid_ticks();
             // Buying below mid or selling above mid captures positive half-spread
-            self.spread_capture_tick_lots += -(s as f64) * ((price.0 as f64) - mid) * (qty.0 as f64);
+            self.spread_capture_tick_lots +=
+                -(s as f64) * ((price.0 as f64) - mid) * (qty.0 as f64);
         }
         self.inventory_lots = self.inventory_lots.saturating_add(s * qty.0);
         let notional = (price.0 as f64) * (qty.0 as f64);
@@ -731,16 +732,14 @@ impl L3ReplaySimulator {
                         processed = processed.saturating_add(1);
 
                         if stride != usize::MAX
-                            && ((processed as usize).is_multiple_of(stride)
-                                || snapshots.is_empty())
+                            && ((processed as usize).is_multiple_of(stride) || snapshots.is_empty())
                             && snapshots.len() < max_snapshots
                             && let Some(bbo) = self.book.top_of_book()
                         {
                             let nb = self.book.depth_levels(Side::Buy, &mut bid_buf);
                             let na = self.book.depth_levels(Side::Sell, &mut ask_buf);
                             let mid = bbo.mid_ticks();
-                            let mark_pnl = self.cash_tick_lots
-                                + (self.inventory_lots as f64) * mid
+                            let mark_pnl = self.cash_tick_lots + (self.inventory_lots as f64) * mid
                                 - self.fee_tick_lots;
                             snapshots.push(L3DepthHeatmapSnapshot {
                                 timestamp_ns: sim_ev.timestamp_ns,

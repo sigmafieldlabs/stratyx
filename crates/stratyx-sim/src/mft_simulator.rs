@@ -336,169 +336,165 @@ impl MultiAssetEventSimulator {
         let mut net_cs01_series = Vec::new();
         let mut peak_equity = self.config.initial_cash;
 
-        let ingest_commands = |cmds: Vec<OrderCommand>,
-                               now_ns: UnixNanos,
-                               next_cid: &mut u64,
-                               working: &mut Vec<WorkingMftOrder>,
-                               pending_market: &mut Vec<(
-                                   ClientOrderId,
-                                   SymbolId,
-                                   Side,
-                                   LotQty,
-                               )>| {
-            let _ = now_ns;
-            for cmd in cmds {
-                match cmd {
-                    OrderCommand::Submit {
-                        symbol,
-                        side,
-                        order_type,
-                        qty,
-                        tif,
-                        ..
-                    } => {
-                        if qty.0 <= 0 {
-                            continue;
-                        }
-                        let cid = ClientOrderId(*next_cid);
-                        *next_cid = next_cid.saturating_add(1);
-                        match order_type {
-                            OrderType::Market | OrderType::MidpointPeg { limit_cap: None } => {
-                                pending_market.push((cid, symbol, side, qty));
+        let ingest_commands =
+            |cmds: Vec<OrderCommand>,
+             now_ns: UnixNanos,
+             next_cid: &mut u64,
+             working: &mut Vec<WorkingMftOrder>,
+             pending_market: &mut Vec<(ClientOrderId, SymbolId, Side, LotQty)>| {
+                let _ = now_ns;
+                for cmd in cmds {
+                    match cmd {
+                        OrderCommand::Submit {
+                            symbol,
+                            side,
+                            order_type,
+                            qty,
+                            tif,
+                            ..
+                        } => {
+                            if qty.0 <= 0 {
+                                continue;
                             }
-                            OrderType::Limit { limit_price }
-                            | OrderType::MidpointPeg {
-                                limit_cap: Some(limit_price),
-                            } => {
+                            let cid = ClientOrderId(*next_cid);
+                            *next_cid = next_cid.saturating_add(1);
+                            match order_type {
+                                OrderType::Market | OrderType::MidpointPeg { limit_cap: None } => {
+                                    pending_market.push((cid, symbol, side, qty));
+                                }
+                                OrderType::Limit { limit_price }
+                                | OrderType::MidpointPeg {
+                                    limit_cap: Some(limit_price),
+                                } => {
+                                    working.push(WorkingMftOrder {
+                                        client_order_id: cid,
+                                        symbol,
+                                        side,
+                                        limit_price: Some(limit_price),
+                                        stop_trigger: None,
+                                        trailing_offset_ticks: None,
+                                        watermark_ticks: None,
+                                        qty,
+                                        tif,
+                                        oco_peer: None,
+                                    });
+                                }
+                            }
+                        }
+                        OrderCommand::SubmitContingent {
+                            symbol,
+                            side,
+                            trigger_price,
+                            limit_price,
+                            trailing_offset_ticks,
+                            qty,
+                            tif,
+                            ..
+                        } => {
+                            if qty.0 <= 0 {
+                                continue;
+                            }
+                            let cid = ClientOrderId(*next_cid);
+                            *next_cid = next_cid.saturating_add(1);
+                            working.push(WorkingMftOrder {
+                                client_order_id: cid,
+                                symbol,
+                                side,
+                                limit_price,
+                                stop_trigger: Some(trigger_price),
+                                trailing_offset_ticks,
+                                watermark_ticks: Some(trigger_price.0),
+                                qty,
+                                tif,
+                                oco_peer: None,
+                            });
+                        }
+                        OrderCommand::SubmitBracket {
+                            symbol,
+                            entry_side,
+                            entry_limit_price,
+                            take_profit_price,
+                            stop_loss_price,
+                            qty,
+                            ..
+                        } => {
+                            if qty.0 <= 0 {
+                                continue;
+                            }
+                            let entry_cid = ClientOrderId(*next_cid);
+                            let tp_cid = ClientOrderId(*next_cid + 1);
+                            let sl_cid = ClientOrderId(*next_cid + 2);
+                            *next_cid = next_cid.saturating_add(3);
+                            if let Some(lpx) = entry_limit_price {
                                 working.push(WorkingMftOrder {
-                                    client_order_id: cid,
+                                    client_order_id: entry_cid,
                                     symbol,
-                                    side,
-                                    limit_price: Some(limit_price),
+                                    side: entry_side,
+                                    limit_price: Some(lpx),
                                     stop_trigger: None,
                                     trailing_offset_ticks: None,
                                     watermark_ticks: None,
                                     qty,
-                                    tif,
+                                    tif: TimeInForce::Gtc,
                                     oco_peer: None,
                                 });
+                            } else {
+                                pending_market.push((entry_cid, symbol, entry_side, qty));
                             }
-                        }
-                    }
-                    OrderCommand::SubmitContingent {
-                        symbol,
-                        side,
-                        trigger_price,
-                        limit_price,
-                        trailing_offset_ticks,
-                        qty,
-                        tif,
-                        ..
-                    } => {
-                        if qty.0 <= 0 {
-                            continue;
-                        }
-                        let cid = ClientOrderId(*next_cid);
-                        *next_cid = next_cid.saturating_add(1);
-                        working.push(WorkingMftOrder {
-                            client_order_id: cid,
-                            symbol,
-                            side,
-                            limit_price,
-                            stop_trigger: Some(trigger_price),
-                            trailing_offset_ticks,
-                            watermark_ticks: Some(trigger_price.0),
-                            qty,
-                            tif,
-                            oco_peer: None,
-                        });
-                    }
-                    OrderCommand::SubmitBracket {
-                        symbol,
-                        entry_side,
-                        entry_limit_price,
-                        take_profit_price,
-                        stop_loss_price,
-                        qty,
-                        ..
-                    } => {
-                        if qty.0 <= 0 {
-                            continue;
-                        }
-                        let entry_cid = ClientOrderId(*next_cid);
-                        let tp_cid = ClientOrderId(*next_cid + 1);
-                        let sl_cid = ClientOrderId(*next_cid + 2);
-                        *next_cid = next_cid.saturating_add(3);
-                        if let Some(lpx) = entry_limit_price {
+                            let exit_side = entry_side.opposite();
                             working.push(WorkingMftOrder {
-                                client_order_id: entry_cid,
+                                client_order_id: tp_cid,
                                 symbol,
-                                side: entry_side,
-                                limit_price: Some(lpx),
+                                side: exit_side,
+                                limit_price: Some(take_profit_price),
                                 stop_trigger: None,
                                 trailing_offset_ticks: None,
                                 watermark_ticks: None,
                                 qty,
                                 tif: TimeInForce::Gtc,
-                                oco_peer: None,
+                                oco_peer: Some(sl_cid),
                             });
-                        } else {
-                            pending_market.push((entry_cid, symbol, entry_side, qty));
+                            working.push(WorkingMftOrder {
+                                client_order_id: sl_cid,
+                                symbol,
+                                side: exit_side,
+                                limit_price: None,
+                                stop_trigger: Some(stop_loss_price),
+                                trailing_offset_ticks: None,
+                                watermark_ticks: None,
+                                qty,
+                                tif: TimeInForce::Gtc,
+                                oco_peer: Some(tp_cid),
+                            });
                         }
-                        let exit_side = entry_side.opposite();
-                        working.push(WorkingMftOrder {
-                            client_order_id: tp_cid,
-                            symbol,
-                            side: exit_side,
-                            limit_price: Some(take_profit_price),
-                            stop_trigger: None,
-                            trailing_offset_ticks: None,
-                            watermark_ticks: None,
-                            qty,
-                            tif: TimeInForce::Gtc,
-                            oco_peer: Some(sl_cid),
-                        });
-                        working.push(WorkingMftOrder {
-                            client_order_id: sl_cid,
-                            symbol,
-                            side: exit_side,
-                            limit_price: None,
-                            stop_trigger: Some(stop_loss_price),
-                            trailing_offset_ticks: None,
-                            watermark_ticks: None,
-                            qty,
-                            tif: TimeInForce::Gtc,
-                            oco_peer: Some(tp_cid),
-                        });
-                    }
-                    OrderCommand::Amend {
-                        client_order_id,
-                        new_limit_price,
-                        new_qty,
-                    } => {
-                        if let Some(ord) = working
-                            .iter_mut()
-                            .find(|o| o.client_order_id == client_order_id)
-                        {
-                            if let Some(px) = new_limit_price {
-                                ord.limit_price = Some(px);
-                            }
-                            if let Some(q) = new_qty
-                                && q.0 > 0
+                        OrderCommand::Amend {
+                            client_order_id,
+                            new_limit_price,
+                            new_qty,
+                        } => {
+                            if let Some(ord) = working
+                                .iter_mut()
+                                .find(|o| o.client_order_id == client_order_id)
                             {
-                                ord.qty = q;
+                                if let Some(px) = new_limit_price {
+                                    ord.limit_price = Some(px);
+                                }
+                                if let Some(q) = new_qty
+                                    && q.0 > 0
+                                {
+                                    ord.qty = q;
+                                }
                             }
                         }
-                    }
-                    OrderCommand::Cancel { client_order_id } => {
-                        working.retain(|o| o.client_order_id != client_order_id);
-                    }
-                    OrderCommand::CancelAll { symbol } => {
-                        working.retain(|o| symbol.is_some_and(|s| o.symbol != s));
+                        OrderCommand::Cancel { client_order_id } => {
+                            working.retain(|o| o.client_order_id != client_order_id);
+                        }
+                        OrderCommand::CancelAll { symbol } => {
+                            working.retain(|o| symbol.is_some_and(|s| o.symbol != s));
+                        }
                     }
                 }
-            }
-        };
+            };
 
         // Initialize strategy (`on_start`)
         {
@@ -627,9 +623,8 @@ impl MultiAssetEventSimulator {
                                     ord.stop_trigger = Some(PriceTicks(best_hi - offset));
                                 }
                                 Side::Buy => {
-                                    let best_lo = ord
-                                        .watermark_ticks
-                                        .map_or(bar.low.0, |w| w.min(bar.low.0));
+                                    let best_lo =
+                                        ord.watermark_ticks.map_or(bar.low.0, |w| w.min(bar.low.0));
                                     ord.watermark_ticks = Some(best_lo);
                                     ord.stop_trigger = Some(PriceTicks(best_lo + offset));
                                 }

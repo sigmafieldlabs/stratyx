@@ -5,9 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use stratyx_book::{
-    BookEvent, L3BookCapacity, L3SlabBook, SelfTradePrevention, TimeInForce,
-};
+use stratyx_book::{BookEvent, L3BookCapacity, L3SlabBook, SelfTradePrevention, TimeInForce};
 use stratyx_core::{
     AccountId, ClientOrderId, Error, LotQty, PriceTicks, Result, Side, StrategyId, SymbolId,
     TickScale, UnixNanos, VenueOrderId,
@@ -747,8 +745,7 @@ impl<S: Strategy, F: MarketDataFeed, G: ExecutionGateway> LiveStrategySession<S,
                         .aggregators
                         .entry(sym)
                         .or_insert_with(|| BarAggregator::new(sym, spec));
-                    if let Some(bar) =
-                        agg.on_trade(timestamps.ts_event, price, qty, aggressor_side)
+                    if let Some(bar) = agg.on_trade(timestamps.ts_event, price, qty, aggressor_side)
                     {
                         report.bars_sealed = report.bars_sealed.saturating_add(1);
                         let bar_cmds = {
@@ -1060,8 +1057,10 @@ impl<S: Strategy, F: MarketDataFeed, G: ExecutionGateway> LiveStrategySession<S,
                     let tp_cid = self.alloc_cid();
                     let sl_cid = self.alloc_cid();
                     let v_id = if venue.0 == 0 { venue_default } else { venue };
-                    let ref_px = self
-                        .reference_ticks_for(symbol, entry_limit_price.unwrap_or(take_profit_price));
+                    let ref_px = self.reference_ticks_for(
+                        symbol,
+                        entry_limit_price.unwrap_or(take_profit_price),
+                    );
                     let entry_ord = Order {
                         client_order_id: entry_cid,
                         venue_order_id: None,
@@ -1070,10 +1069,9 @@ impl<S: Strategy, F: MarketDataFeed, G: ExecutionGateway> LiveStrategySession<S,
                         venue_id: v_id,
                         symbol,
                         side: entry_side,
-                        order_type: entry_limit_price
-                            .map_or(OrderType::Market, |limit_price| OrderType::Limit {
-                                limit_price,
-                            }),
+                        order_type: entry_limit_price.map_or(OrderType::Market, |limit_price| {
+                            OrderType::Limit { limit_price }
+                        }),
                         tif: TimeInForce::Gtc,
                         flags: stratyx_book::OrderFlags::default(),
                         stp: SelfTradePrevention::CancelNewest,

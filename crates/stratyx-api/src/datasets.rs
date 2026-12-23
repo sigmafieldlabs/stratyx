@@ -561,11 +561,13 @@ pub fn multi_asset_macro_futures_universe() -> Result<Universe> {
         let close_ns = open_ns + 28_800_000_000_000;
         let cyc = libm::sin((cal as f64) * 0.032);
         for (i, &(sym, _p0, drift, vol)) in specs.iter().enumerate() {
-            lcg = lcg
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1);
+            lcg = lcg.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
             let z = (((lcg >> 11) as f64) / ((1_u64 << 53) as f64) - 0.5) * 2.4;
-            let macro_tilt = if i == 1 { -0.4 * cyc * vol } else { 0.35 * cyc * vol };
+            let macro_tilt = if i == 1 {
+                -0.4 * cyc * vol
+            } else {
+                0.35 * cyc * vol
+            };
             let r = drift + macro_tilt + vol * z;
             px[i] = (px[i] * (1.0 + r)).max(10.0);
             let c = px[i];
@@ -573,7 +575,10 @@ pub fn multi_asset_macro_futures_universe() -> Result<Universe> {
             let hi = c.max(o) * (1.0 + 0.0025 + r.abs() * 0.3);
             let lo = c.min(o) * (1.0 - 0.0025 - r.abs() * 0.3);
             let v = 180_000 + ((cal * 9_700 + (i as u64) * 45_000) % 240_000);
-            let _ = writeln!(csv, "{sym},{open_ns},{close_ns},{o:.2},{hi:.2},{lo:.2},{c:.2},{v}");
+            let _ = writeln!(
+                csv,
+                "{sym},{open_ns},{close_ns},{o:.2},{hi:.2},{lo:.2},{c:.2},{v}"
+            );
         }
     }
     Universe::builder()

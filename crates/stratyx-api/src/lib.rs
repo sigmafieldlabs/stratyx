@@ -19,6 +19,7 @@ pub mod datasets;
 pub mod execution;
 pub mod feed;
 pub mod risk;
+pub mod script;
 pub mod show;
 pub mod strategy;
 pub mod tca;

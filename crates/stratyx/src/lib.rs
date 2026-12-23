@@ -37,7 +37,7 @@ pub use stratyx_api::{
     GlftBuilder, KalmanPairsBuilder, MethodTrajectoryResult, OrderMandate, OrderMandateBuilder,
     ReplayBuilder, ReplayMetrics, ReplayRun, Report, ReportTheme, RiskPolicy, RiskPolicyBuilder,
     Show, ShowHandler, StrategyComparison, StrategySpec, Tca, TcaRun, TrendCarryBuilder, Universe,
-    UniverseBuilder, WalkForwardRun, datasets, dispatch_show_html, set_show_handler,
+    UniverseBuilder, WalkForwardRun, datasets, dispatch_show_html, script, set_show_handler,
 };
 pub use stratyx_core::{Error, Result, ValidationIssue, ValidationReport};
 pub use stratyx_reports::TearsheetSummary;

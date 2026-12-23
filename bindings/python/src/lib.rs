@@ -1071,7 +1071,9 @@ impl PyMftContext {
                 symbol: sym,
                 entry_side,
                 entry_limit_price: None,
-                take_profit_price: PriceTicks(((take_profit * self.price_scale).round() as i64).max(1)),
+                take_profit_price: PriceTicks(
+                    ((take_profit * self.price_scale).round() as i64).max(1),
+                ),
                 stop_loss_price: PriceTicks(((stop_loss * self.price_scale).round() as i64).max(1)),
                 qty: LotQty(qty),
             });
@@ -1099,8 +1101,9 @@ struct PyMftStrategyAdapter<'py> {
 
 impl EngineStrategy for PyMftStrategyAdapter<'_> {
     fn on_start<C: StrategyContext>(&mut self, ctx: &mut C) {
-        if self.callback_err.is_none() && self.handler.hasattr("on_start").unwrap_or(false) {
-            if let Ok(py_ctx) = Py::new(
+        if self.callback_err.is_none()
+            && self.handler.hasattr("on_start").unwrap_or(false)
+            && let Ok(py_ctx) = Py::new(
                 self.py,
                 PyMftContext {
                     price_scale: self.price_scale,
@@ -1109,15 +1112,18 @@ impl EngineStrategy for PyMftStrategyAdapter<'_> {
                     positions: std::collections::BTreeMap::new(),
                     emitted: Vec::new(),
                 },
-            ) {
-                if let Err(e) = self.handler.call_method1("on_start", (py_ctx.bind(self.py),)) {
-                    self.callback_err = Some(e);
-                    return;
-                }
-                let cmds = std::mem::take(&mut py_ctx.borrow_mut(self.py).emitted);
-                for c in cmds {
-                    ctx.submit_command(c);
-                }
+            )
+        {
+            if let Err(e) = self
+                .handler
+                .call_method1("on_start", (py_ctx.bind(self.py),))
+            {
+                self.callback_err = Some(e);
+                return;
+            }
+            let cmds = std::mem::take(&mut py_ctx.borrow_mut(self.py).emitted);
+            for c in cmds {
+                ctx.submit_command(c);
             }
         }
     }

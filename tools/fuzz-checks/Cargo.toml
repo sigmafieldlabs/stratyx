@@ -10,7 +10,6 @@ publish = false
 
 [dependencies]
 stratyx = { workspace = true, features = ["live"] }
-stratyx-adapters = { workspace = true, features = ["all-tier1"] }
 stratyx-api.workspace = true
 stratyx-data.workspace = true
 stratyx-wire.workspace = true

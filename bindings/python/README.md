@@ -182,10 +182,10 @@ tournament = universe.compare(
 tournament.show()
 ```
 
-For production paper and live execution across `Databento`, `Alpaca`,
-`Interactive Brokers`, `Binance`, `Deribit`, `Hyperliquid` (`EIP-712`),
-`Alloy EVM / Uniswap v3` (`EIP-1559`), and `FIX 4.2/4.4`, deploy via the native
-Rust `stratyx` OEMS (`LiveEngineRunner`).
+For production paper and live execution over institutional `FIX 4.2/4.4`,
+generic TLS WebSocket/REST transports, or upstream venue drivers implementing
+`MarketDataFeed` and `ExecutionGateway`, deploy via the native Rust `stratyx`
+OEMS (`LiveEngineRunner`).
 
 ## What is included
 

@@ -172,10 +172,10 @@ const tournament = universe.compare([
 tournament.show();
 ```
 
-For low-latency paper and live venue deployment across `Databento`, `Alpaca`,
-`Interactive Brokers`, `Binance`, `Deribit`, `Hyperliquid` (`EIP-712`),
-`Alloy EVM / Uniswap v3` (`EIP-1559`), and `FIX 4.2/4.4`, use the native Rust
-`stratyx` OEMS (`LiveEngineRunner`).
+For low-latency paper and live venue deployment over institutional `FIX 4.2/4.4`,
+generic TLS WebSocket/REST transports, or upstream venue drivers implementing
+`MarketDataFeed` and `ExecutionGateway`, use the native Rust `stratyx` OEMS
+(`LiveEngineRunner`).
 
 ## Off the main thread
 

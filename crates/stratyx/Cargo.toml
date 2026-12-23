@@ -19,9 +19,7 @@ parquet = ["stratyx-data/parquet", "stratyx-api/parquet"]
 onnx = ["stratyx-signals/onnx"]
 live = [
     "dep:stratyx-live",
-    "dep:stratyx-adapters",
-    "stratyx-adapters/all-tier1",
-    "stratyx-adapters/net",
+    "stratyx-live/net",
 ]
 schema = [
     "stratyx-api/schema",
@@ -53,7 +51,6 @@ stratyx-sim.workspace = true
 stratyx-strategy.workspace = true
 stratyx-wire.workspace = true
 stratyx-live = { workspace = true, optional = true }
-stratyx-adapters = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true

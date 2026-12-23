@@ -1,6 +1,6 @@
-//! Institutional `FIX 4.2 / 4.4` Session State Machine (`Logon 35=A`, `Logout 35=5`,
+//! Standard institutional `FIX 4.2 / 4.4` Session State Machine (`Logon 35=A`, `Logout 35=5`,
 //! `Heartbeat 35=0`, `TestRequest 35=1`, `ResendRequest 35=2`, `SequenceReset-GapFill 35=4`) and
-//! Order-Entry / Drop-Copy [`ExecutionGateway`] adapter (`AD08`, `U6`).
+//! Order-Entry / Drop-Copy [`ExecutionGateway`] implementation.
 
 use std::collections::BTreeMap;
 
@@ -9,17 +9,56 @@ use stratyx_core::{
     ClientOrderId, Error, LiquidityRole, LotQty, PriceTicks, Result, Side, SymbolId, TickScale,
     UnixNanos, VenueId, VenueOrderId,
 };
-use stratyx_live::{ConnectionHealth, ExecutionGateway, LiveExecutionReport, VenueCapabilities};
 use stratyx_oms::{Order, OrderType};
 use stratyx_wire::{
     FixCancelRequest, FixNewOrderSingle, FixSessionHeader, FixTagCursor, encode_fix_cancel_request,
     encode_fix_heartbeat, encode_fix_new_order_single, parse_fix_decimal_scaled,
 };
 
-use crate::AdapterEndpointConfig;
+use crate::gateway::{ConnectionHealth, ExecutionGateway, LiveExecutionReport, VenueCapabilities};
 use crate::transport::WireTransport;
 
-/// Lifecycle state of an institutional `FIX 4.2 / 4.4` initiator session (`U6`).
+/// Deployment environment target (`Paper / Sandbox / Testnet` vs. `Live Production`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum AdapterEnvironment {
+    /// Simulated brokerage paper account or exchange sandbox/UAT session.
+    PaperOrTestnet,
+    /// Live capital production gateway endpoint.
+    LiveProduction,
+}
+
+/// Explicit caller-supplied endpoint configuration for a live wire session or gateway.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct AdapterEndpointConfig {
+    /// Canonical session or gateway identifier (for example `"fix-dma-01"`).
+    pub venue_slug: String,
+    /// Paper/UAT vs. Live production environment selector.
+    pub environment: AdapterEnvironment,
+    /// Primary FIX, TCP, or WebSocket endpoint URI.
+    pub primary_endpoint: String,
+    /// Optional secondary snapshot or recovery URI.
+    pub rest_endpoint: Option<String>,
+    /// Enable session `Cancel-On-Disconnect` (`COD`) when supported.
+    pub cancel_on_disconnect: bool,
+}
+
+impl AdapterEndpointConfig {
+    /// Convenience constructor for a paper/UAT endpoint configuration.
+    #[must_use]
+    pub fn paper(slug: &str, endpoint: &str) -> Self {
+        Self {
+            venue_slug: slug.to_owned(),
+            environment: AdapterEnvironment::PaperOrTestnet,
+            primary_endpoint: endpoint.to_owned(),
+            rest_endpoint: None,
+            cancel_on_disconnect: true,
+        }
+    }
+}
+
+/// Lifecycle state of an institutional `FIX 4.2 / 4.4` initiator session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum FixSessionState {
@@ -35,8 +74,8 @@ pub enum FixSessionState {
     LoggedOut,
 }
 
-/// Public BYOK institutional `FIX 4.2 / 4.4` initiator, session recovery state machine, and
-/// execution gateway (`AD08`, `U6`).
+/// Standard institutional `FIX 4.2 / 4.4` initiator, session recovery state machine, and
+/// [`ExecutionGateway`].
 #[derive(Debug)]
 pub struct FixExecutionAdapter<T: WireTransport> {
     config: AdapterEndpointConfig,
@@ -399,7 +438,6 @@ impl<T: WireTransport> ExecutionGateway for FixExecutionAdapter<T> {
             }
         }
 
-        // SequenceReset / GapFill (`35=4`) advances expected_inbound_seq directly to `36=NewSeqNo`
         if msg_type == Some(b"4") {
             if let Some(target_seq) = new_seq_no {
                 self.expected_inbound_seq = self.expected_inbound_seq.max(target_seq);
@@ -410,7 +448,6 @@ impl<T: WireTransport> ExecutionGateway for FixExecutionAdapter<T> {
             return Ok(None);
         }
 
-        // Check `34=MsgSeqNum` continuity when tag 34 is present
         if let Some(seq) = inbound_seq {
             if seq > self.expected_inbound_seq {
                 let gap_start = self.expected_inbound_seq;
@@ -435,7 +472,6 @@ impl<T: WireTransport> ExecutionGateway for FixExecutionAdapter<T> {
                 return Ok(None);
             }
             Some(b"1") => {
-                // Automatic Heartbeat response echoing `112=TestReqID`
                 self.send_heartbeat(test_req_id.as_deref())?;
                 return Ok(None);
             }

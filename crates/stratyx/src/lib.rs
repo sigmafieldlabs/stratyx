@@ -9,7 +9,7 @@
 //!    [`datasets`]).
 //! 2. **Tier-2 Engine Building Blocks:** Submodules [`core`], [`book`], [`wire`], [`data`],
 //!    [`signals`], [`oms`], [`execution`], [`strategy`], [`sim`], [`analytics`], [`reports`],
-//!    [`api`], and (when `feature = "live"` is enabled) [`live`] and [`adapters`].
+//!    [`api`], and (when `feature = "live"` is enabled) [`live`].
 //!
 //! With `default-features = false`, the entire facade compiles cleanly to `wasm32-unknown-unknown`
 //! with zero OS, file, network, or async-runtime dependencies.
@@ -27,8 +27,6 @@ pub use stratyx_sim as sim;
 pub use stratyx_strategy as strategy;
 pub use stratyx_wire as wire;
 
-#[cfg(feature = "live")]
-pub use stratyx_adapters as adapters;
 #[cfg(feature = "live")]
 pub use stratyx_live as live;
 

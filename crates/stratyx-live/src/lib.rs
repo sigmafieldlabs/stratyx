@@ -1,21 +1,32 @@
 //! Live trading runtime (`P8`: `LV01`): unified `MarketDataFeed` & `ExecutionGateway` ports,
-//! safe-Rust bounded `SpscEventBus` & `LatestSnapshotCell`, A/B sequence-gap & `Snapshot + Delta`
-//! order-book synchronizer, `PaperVenueGateway`, and `LiveEngineRunner`.
+//! standard `WireTransport` (`TokioWsTransport`, `ReqwestRestClient`, `LoopbackWireTransport`),
+//! institutional `FIX 4.2 / 4.4` session state machine (`FixExecutionAdapter`), safe-Rust bounded
+//! `SpscEventBus` & `LatestSnapshotCell`, A/B sequence-gap & `Snapshot + Delta` order-book
+//! synchronizer, `PaperVenueGateway`, and `LiveEngineRunner`.
 
 pub mod audit;
 pub mod bus;
+pub mod fix_gateway;
 pub mod gateway;
+#[cfg(feature = "net")]
+pub mod net_transport;
 pub mod paper;
 pub mod rate_limit;
 pub mod recovery;
 pub mod router;
 pub mod session;
+pub mod transport;
 
 pub use audit::{AuditEventKind, AuditTick, TradingState, TradingStateSwitch};
 pub use bus::{LatestSnapshotCell, SpscEventBus};
+pub use fix_gateway::{
+    AdapterEndpointConfig, AdapterEnvironment, FixExecutionAdapter, FixSessionState,
+};
 pub use gateway::{
     ConnectionHealth, ExecutionGateway, LiveExecutionReport, MarketDataFeed, VenueCapabilities,
 };
+#[cfg(feature = "net")]
+pub use net_transport::{ReqwestRestClient, TokioWsConfig, TokioWsTransport};
 pub use paper::PaperVenueGateway;
 pub use rate_limit::OrderRateLimiter;
 pub use recovery::{
@@ -26,6 +37,7 @@ pub use session::{
     LiveEngineRunner, LiveSessionConfig, LiveStepSummary, LiveStrategySession,
     LiveStrategyStepReport, LiveTelemetrySnapshot,
 };
+pub use transport::{LoopbackWireTransport, WireTransport};
 
 #[cfg(test)]
 mod tests {
@@ -326,7 +338,11 @@ mod tests {
         let snap = session.telemetry_snapshot(UnixNanos(3_500));
         assert_eq!(snap.positions_lots.get("AAPL").copied(), Some(3));
         let _ = session.emergency_kill_and_stop(UnixNanos(4_000))?;
-        assert!(session.telemetry_snapshot(UnixNanos(4_100)).kill_switch_tripped);
+        assert!(
+            session
+                .telemetry_snapshot(UnixNanos(4_100))
+                .kill_switch_tripped
+        );
         Ok(())
     }
 }

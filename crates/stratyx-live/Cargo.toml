@@ -13,6 +13,12 @@ categories.workspace = true
 
 [features]
 default = []
+net = [
+    "dep:tokio",
+    "dep:tokio-tungstenite",
+    "dep:futures-util",
+    "dep:reqwest",
+]
 schema = [
     "dep:schemars",
     "stratyx-core/schema",
@@ -25,6 +31,8 @@ schema = [
 
 [dependencies]
 crossbeam-queue.workspace = true
+futures-util = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
 stratyx-book.workspace = true
 stratyx-core.workspace = true
@@ -33,6 +41,8 @@ stratyx-oms.workspace = true
 stratyx-strategy.workspace = true
 stratyx-wire.workspace = true
 schemars = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
 
 [lints]
 workspace = true

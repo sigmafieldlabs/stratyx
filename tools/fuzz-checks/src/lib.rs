@@ -1,12 +1,11 @@
 //! Deterministic adversarial and mutation-fuzz parser audit (`P9`: `FZ01`).
 //!
 //! Exercises every untrusted external byte and text parser (`FIX`, `MoldUDP64`, `ITCH 5.0`,
-//! `CME SBE`, `Databento DBN MBO`, `STRX` binary journal, `IBKR TWS`, `EVM Uniswap v3` ABI logs,
-//! multi-issue CSV parsers, and `"type"`-tagged JSON specs) across 12,000+ truncated, bit-flipped,
-//! boundary-overflow, NUL/SOH-injected, and look-ahead-corrupted inputs to certify **zero panics**.
+//! `CME SBE`, `Databento DBN MBO`, `STRX` binary journal, multi-issue CSV parsers, and
+//! `"type"`-tagged JSON specs) across 12,000+ truncated, bit-flipped, boundary-overflow,
+//! NUL/SOH-injected, and look-ahead-corrupted inputs to certify **zero panics**.
 
 use stratyx::evaluate_tca_json;
-use stratyx_adapters::{evm_uniswap::decode_uniswap_v3_swap_log, ibkr::decode_ibkr_tws_fields};
 use stratyx_api::StrategySpec;
 use stratyx_data::{
     DbnMboRecord, parse_bars_csv, parse_fills_csv, parse_fundamentals_csv, parse_l3_events_csv,
@@ -68,10 +67,6 @@ pub fn exercise_all_binary_decoders(raw: &[u8]) {
             Ok(None) | Err(_) => break,
         }
     }
-
-    // 6. IBKR TWS NUL-delimited fields & EVM Uniswap v3 Swap ABI log
-    let _ = decode_ibkr_tws_fields(raw);
-    let _ = decode_uniswap_v3_swap_log(raw);
 }
 
 /// Feeds an arbitrary untrusted UTF-8 string through every CSV and JSON parser in Stratyx.

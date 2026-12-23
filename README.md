@@ -313,53 +313,57 @@ fn main() -> Result<()> {
 }
 ```
 
-## Venue connectors, wire protocols and live OEMS
+## Wire standards, generic transports and live OEMS
 
-Stratyx ships 8 public, auditable Bring-Your-Own-Key (`BYOK`) market-data and
-execution adapters behind uniform `MarketDataFeed` and `ExecutionGateway` traits,
-paired with an in-memory L3 `PaperVenueGateway` so the exact same `LiveEngineRunner`
-supervises local simulation, brokerage paper/testnet sessions, and live capital
-behind SEC Rule 15c3-5 / MiFID II RTS 6/9 pre-trade risk gates:
+Stratyx stays insulated from exchange-specific API churn by providing stable
+`MarketDataFeed` and `ExecutionGateway` traits alongside open institutional wire
+codecs, standard network transports, and an in-memory L3 `PaperVenueGateway` so
+the exact same `LiveEngineRunner` supervises local simulation, brokerage paper
+sessions, and live capital behind SEC Rule 15c3-5 / MiFID II RTS 6/9 pre-trade
+risk gates:
 
-| Connector / Protocol | Asset Classes | Wire & Signing Stack |
+| Standard / Transport | Scope | Engine Module |
 | --- | --- | --- |
-| `Databento` | US Equities, Futures, Options | Framed `DBN v2` / `.dbn.zst` (`MBO`, `MBP-1/10`, `Trades`, `OHLCV`) + `CRAM` `SHA-256` |
-| `Alpaca` | US Equities & Crypto Spot | WebSocket `v2` (`SIP`/`IEX`) + REST `v2` orders (`APCA-API-KEY-ID`) |
-| `Interactive Brokers` | Global Equities, Futures, Options, FX | Client Portal / TWS WebSocket + `OCO` / `Bracket` (`OTOCO`) groups |
-| `Binance` | Crypto Spot, `USD-M` & `COIN-M` Perps | WebSocket `@depthUpdate` (`U`/`u` snapshot-delta sync) + `HMAC-SHA256` |
-| `Deribit` | Crypto Options & Perpetuals | JSON-RPC 2.0 WebSocket + Mass-Quote Protection (`MMP`) & `Cancel-On-Disconnect` |
-| `Hyperliquid` | On-chain Perpetuals & Spot CLOB | L1 WebSocket book/fills + native `secp256k1` `EIP-712` typed-data signing |
-| `Alloy EVM / Uniswap v3` | DeFi Concentrated-Liquidity AMMs | JSON-RPC `eth_call` / `eth_sendRawTransaction` + `RLP` `EIP-1559` Type-2 signing |
-| `FIX 4.2 / 4.4` + `ITCH` / `SBE` | Institutional Direct Market Access | Stack `FIX` (`Logon`/`Heartbeat`/`ResendRequest`), `NASDAQ ITCH 5.0`, `CME MDP 3.0` |
+| `FIX 4.2 / 4.4` | Institutional DMA order entry, drop-copy, `Logon`/`Heartbeat`/`ResendRequest`/`GapFill` | `stratyx::wire::fix` & `stratyx::live::FixExecutionAdapter` |
+| `NASDAQ ITCH 5.0` & `MoldUDP64` | Zero-copy Level-3 direct market-data feed decoding | `stratyx::wire::itch` |
+| `CME MDP 3.0 SBE` | Zero-copy little-endian Simple Binary Encoding book decoding | `stratyx::wire::sbe` |
+| `Databento DBN v2` & `Apache Parquet` | Framed `.dbn` / `.dbn.zst` (`MBO`, `MBP-1/10`, `Trades`, `OHLCV`), `Parquet`, & `CSV` | `stratyx::data` |
+| `TokioWsTransport` & `ReqwestRestClient` | Non-blocking `rustls` TLS WebSocket + exponential-backoff reconnect & HTTPS REST | `stratyx::live` (`feature = "live"`) |
+| `MarketDataFeed` & `ExecutionGateway` | Pluggable traits for upstream venue SDKs (e.g. `ccxt`/`ccxt-pro`, `ibapi`, `databento`) | `stratyx::live` |
 
 <details>
-<summary>Deploying to paper and live BYOK venues (`cargo run -p stratyx --example live_paper_oems`)</summary>
+<summary>Deploying to paper and live FIX / WebSocket gateways (`cargo run -p stratyx --example live_paper_oems`)</summary>
 
 `LiveEngineRunner` reconciles startup venue positions into both the accounting
 ledger and `OmsManager`, enforces `PreTradeRiskLimits`, MiFID II `OtrThrottle`,
 Knight-Capital `DuplicateLoopGuard`, and token-bucket rate limits on every
 outbound order, and streams checksummed `STRX` binary audit journals. Swap
-`PaperVenueGateway` for any live `stratyx::adapters` connector (such as
-`BinanceAdapter` over `TokioWsTransport`) without touching strategy or risk code:
+`PaperVenueGateway` for `FixExecutionAdapter` (over `TokioWsTransport` or custom
+TCP `WireTransport`) or any external `ExecutionGateway` implementation without
+touching strategy or risk code:
 
 ```rust
-use stratyx::adapters::{AdapterEndpointConfig, binance::BinanceAdapter, LoopbackWireTransport};
-use stratyx::live::{LiveEngineRunner, LiveSessionConfig, PaperVenueGateway};
+use stratyx::live::{
+    AdapterEndpointConfig, FixExecutionAdapter, LiveEngineRunner, LiveSessionConfig,
+    LoopbackWireTransport, PaperVenueGateway,
+};
 use stratyx::prelude::*;
 
 let sym = SymbolId::new("BTCUSDT")?;
 
-// Paper / deterministic L3 simulation gateway:
+// Paper / deterministic L3 simulation gateway (can be fed live streaming market ticks):
 let paper_feed = PaperVenueGateway::new(VenueId(201), sym, MatchingAlgorithm::PriceTimeFifo)?;
 let paper_exec = PaperVenueGateway::new(VenueId(201), sym, MatchingAlgorithm::PriceTimeFifo)?;
 
-// Or BYOK exchange connector (pass TokioWsTransport::connect(...) in async live sessions):
-let binance_cfg = AdapterEndpointConfig::paper("binance", "wss://testnet.binancefuture.com/ws");
-let _binance_gw = BinanceAdapter::new(
-    binance_cfg,
-    LoopbackWireTransport::default(),
+// Or standard FIX 4.2 / 4.4 DMA session gateway:
+let fix_cfg = AdapterEndpointConfig::paper("fix-dma", "tcp://127.0.0.1:9878");
+let _fix_gw = FixExecutionAdapter::new(
+    fix_cfg,
+    LoopbackWireTransport::connected(),
+    "FIX.4.4",
+    "STRATYX",
+    "BROKER",
     TickScale::standard_decimals(2)?,
-    1_000.0,
 );
 
 let mut runner = LiveEngineRunner::new(paper_feed, paper_exec, session_cfg, UnixNanos(0))?;
@@ -495,13 +499,12 @@ cargo bench -p stratyx-sim --bench sweep
 - Lock-free `crossbeam` `SpscEventBus`, atomic `LatestSnapshotCell`, A/B
   arbitration, `SnapshotDeltaSynchronizer`, `TradingState` (`Enabled`,
   `ReduceOnly`, `Disabled`), multiplexed `ExchangeRouter`, `PaperVenueGateway`,
-  `LiveEngineRunner` with causal `AuditTick` streaming, `HMAC-SHA256` and
-  `secp256k1` `EIP-712` / `EIP-1559` signing, `tokio-tungstenite` WebSocket and
-  `reqwest` REST transports, and 8 BYOK venue adapters (`Databento`, `Alpaca`,
-  `IBKR`, `Binance`, `Deribit`, `Hyperliquid`, `Alloy EVM / Uniswap v3`, `FIX`)
+  `LiveEngineRunner` with causal `AuditTick` streaming, `TokioWsTransport`
+  (`tokio-tungstenite` TLS WebSocket), `ReqwestRestClient`, and institutional
+  `FIX 4.2 / 4.4` session gateway (`FixExecutionAdapter`)
 
 Beneath the practitioner front door, explicit engine submodules
-(`stratyx::{core, book, wire, data, signals, oms, execution, strategy, sim, analytics, reports, live, adapters}`)
+(`stratyx::{core, book, wire, data, signals, oms, execution, strategy, sim, analytics, reports, live}`)
 expose every low-latency building block directly. Native builds enable multi-core
 `Rayon`, Apache `Arrow`/`Parquet` + `Zstandard`, `tract-onnx`, and async `Tokio`
 networking by default, while `default-features = false` compiles all 12 core

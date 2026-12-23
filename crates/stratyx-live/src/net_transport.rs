@@ -1,5 +1,5 @@
-//! Native async TLS WebSocket (`TokioWsTransport` via `tokio-tungstenite` + `rustls`) and HTTPS
-//! REST (`ReqwestRestClient` via `reqwest` + `rustls`) implementations (`feature = "net"`, `U6`).
+//! Native async TLS WebSocket ([`TokioWsTransport`] via `tokio-tungstenite` + `rustls`) and HTTPS
+//! REST ([`ReqwestRestClient`] via `reqwest` + `rustls`) standard network transports (`feature = "net"`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,8 +7,7 @@ use std::time::Duration;
 
 use crossbeam_queue::ArrayQueue;
 use futures_util::{SinkExt as _, StreamExt as _};
-use serde::Deserialize;
-use stratyx_core::{Error, LotQty, PriceTicks, Result, TickScale};
+use stratyx_core::{Error, Result};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -21,7 +20,7 @@ enum WsOutboundCmd {
     Shutdown,
 }
 
-/// Configuration for [`TokioWsTransport`] exponential-backoff auto-reconnect & bounded ring queues.
+/// Configuration for [`TokioWsTransport`] exponential-backoff auto-reconnect and bounded ring queues.
 #[derive(Debug, Clone)]
 pub struct TokioWsConfig {
     /// Target `ws://` or `wss://` endpoint URI.
@@ -35,7 +34,7 @@ pub struct TokioWsConfig {
 }
 
 impl TokioWsConfig {
-    /// Creates a [`TokioWsConfig`] with institutional defaults (`100ms..5_000ms` backoff, `4096` ring).
+    /// Creates a [`TokioWsConfig`] with institutional defaults (`100ms..5_000ms` backoff, `4_096` ring).
     #[must_use]
     pub fn new(url: impl Into<String>) -> Self {
         Self {
@@ -49,7 +48,7 @@ impl TokioWsConfig {
 
 /// Production async `tokio-tungstenite` (`rustls` TLS) WebSocket client bridging lock-free
 /// non-blocking [`WireTransport`] queues to a background Tokio task with Ping/Pong watchdog and
-/// exponential-backoff auto-reconnect (`U6`).
+/// exponential-backoff auto-reconnect.
 #[derive(Debug)]
 pub struct TokioWsTransport {
     connected: Arc<AtomicBool>,
@@ -197,8 +196,8 @@ impl WireTransport for TokioWsTransport {
     }
 }
 
-/// Native async `reqwest` (`rustls` TLS) HTTPS REST & JSON-RPC client for venue depth snapshots,
-/// historical pagination, and EVM RPC calls (`U6`).
+/// Native async `reqwest` (`rustls` TLS) HTTPS REST & JSON-RPC client for snapshot recovery and
+/// generic HTTP endpoints.
 #[derive(Debug, Clone)]
 pub struct ReqwestRestClient {
     client: reqwest::Client,
@@ -221,7 +220,7 @@ impl ReqwestRestClient {
         Ok(Self { client })
     }
 
-    /// Executes an authenticated HTTPS `GET` returning the UTF-8 response body.
+    /// Executes an HTTPS `GET` returning the UTF-8 response body.
     ///
     /// # Errors
     ///
@@ -249,8 +248,7 @@ impl ReqwestRestClient {
         })
     }
 
-    /// Executes an authenticated HTTPS `POST` with JSON body (`e.g. Alloy EVM eth_call / eth_sendRawTransaction`
-    /// or `Alpaca / Binance REST` orders).
+    /// Executes an HTTPS `POST` with a JSON body.
     ///
     /// # Errors
     ///
@@ -286,66 +284,4 @@ impl ReqwestRestClient {
             reason: e.to_string(),
         })
     }
-}
-
-/// Parsed Binance `/api/v3/depth` or `/fapi/v1/depth` REST L2 snapshot ready to feed directly into
-/// [`stratyx_live::SnapshotDeltaSynchronizer::apply_snapshot`] (`U6`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedBinanceDepthSnapshot {
-    /// Snapshot `lastUpdateId`.
-    pub last_update_id: u64,
-    /// Normalized `(PriceTicks, LotQty)` bid levels.
-    pub bids: Vec<(PriceTicks, LotQty)>,
-    /// Normalized `(PriceTicks, LotQty)` ask levels.
-    pub asks: Vec<(PriceTicks, LotQty)>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawBinanceRestSnapshot {
-    #[serde(rename = "lastUpdateId")]
-    last_update_id: u64,
-    bids: Vec<[String; 2]>,
-    asks: Vec<[String; 2]>,
-}
-
-/// Parses a Binance REST `/depth` JSON payload into fixed-point `(PriceTicks, LotQty)` ladders for
-/// deterministic [`stratyx_live::SnapshotDeltaSynchronizer`] recovery.
-///
-/// # Errors
-///
-/// Returns [`Error::ProtocolDecode`] or [`Error::Validation`] if JSON is malformed.
-pub fn parse_binance_rest_depth_snapshot(
-    json_body: &str,
-    tick_scale: TickScale,
-    qty_scale: f64,
-) -> Result<ParsedBinanceDepthSnapshot> {
-    let raw: RawBinanceRestSnapshot =
-        serde_json::from_str(json_body).map_err(|e| Error::ProtocolDecode {
-            protocol: "BINANCE_REST_DEPTH",
-            reason: e.to_string(),
-        })?;
-    let qs = qty_scale.max(1.0);
-    let mut bids = Vec::with_capacity(raw.bids.len());
-    for pair in &raw.bids {
-        let px: f64 = pair[0].parse().unwrap_or(0.0);
-        let q: f64 = pair[1].parse().unwrap_or(0.0);
-        bids.push((
-            tick_scale.price_f64_to_ticks_nearest(px)?,
-            LotQty(libm::round(q * qs) as i64),
-        ));
-    }
-    let mut asks = Vec::with_capacity(raw.asks.len());
-    for pair in &raw.asks {
-        let px: f64 = pair[0].parse().unwrap_or(0.0);
-        let q: f64 = pair[1].parse().unwrap_or(0.0);
-        asks.push((
-            tick_scale.price_f64_to_ticks_nearest(px)?,
-            LotQty(libm::round(q * qs) as i64),
-        ));
-    }
-    Ok(ParsedBinanceDepthSnapshot {
-        last_update_id: raw.last_update_id,
-        bids,
-        asks,
-    })
 }

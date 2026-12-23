@@ -34,8 +34,7 @@ stratyx-analytics = { path = "crates/stratyx-analytics", version = "=0.1.0" }
 stratyx-reports = { path = "crates/stratyx-reports", version = "=0.1.0" }
 stratyx-api = { path = "crates/stratyx-api", version = "=0.1.0" }
 stratyx-wire = { path = "crates/stratyx-wire", version = "=0.1.0" }
-stratyx-live = { path = "crates/stratyx-live", version = "=0.1.0" }
-stratyx-adapters = { path = "crates/stratyx-adapters", version = "=0.1.0", default-features = false }
+stratyx-live = { path = "crates/stratyx-live", version = "=0.1.0", default-features = false }
 stratyx = { path = "crates/stratyx", version = "=0.1.0", default-features = false }
 
 rust_decimal = { version = "1.43", default-features = false, features = ["std", "serde"] }
@@ -54,11 +53,7 @@ zstd = "0.13.3"
 nalgebra = { version = "0.33.2", default-features = false, features = ["std", "libm", "macros"] }
 tract-onnx = "0.21"
 crossbeam-queue = "0.3.12"
-hmac = "0.12.1"
 sha2 = "0.10.9"
-sha3 = "0.10"
-k256 = { version = "0.13", features = ["ecdsa"] }
-hex = "0.4.3"
 tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
 tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

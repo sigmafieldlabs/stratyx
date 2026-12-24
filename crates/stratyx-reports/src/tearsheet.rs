@@ -1112,7 +1112,7 @@ fn nice_ticks(min_raw: f64, max_raw: f64, target_steps: usize) -> (f64, f64, Vec
     }
     let span = hi - lo;
     let n = target_steps.max(2) as f64;
-    let mut step = 10_f64.powf((span / n).log10().floor());
+    let mut step = libm::pow(10.0, libm::floor(libm::log10(span / n)));
     for mult in [1.0, 2.0, 2.5, 5.0, 10.0] {
         if span / (step * mult) <= n {
             step *= mult;
@@ -1413,10 +1413,12 @@ fn downsample_xy(n: usize, values: &[f64], max_buckets: usize) -> Vec<(usize, f6
         let mut min_i = s;
         let mut max_i = s;
         for (idx, &v) in values.iter().enumerate().take(e).skip(s) {
-            if v < values[min_i] {
+            let min_tol = values[min_i].abs().max(1.0) * 1e-11;
+            let max_tol = values[max_i].abs().max(1.0) * 1e-11;
+            if v < values[min_i] - min_tol {
                 min_i = idx;
             }
-            if v > values[max_i] {
+            if v > values[max_i] + max_tol {
                 max_i = idx;
             }
         }

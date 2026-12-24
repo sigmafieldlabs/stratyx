@@ -453,9 +453,13 @@ def run(
 
 
 def diff(a: str, b: str, a_name: str, b_name: str) -> str:
-    lines = difflib.unified_diff(
-        a.splitlines(keepends=True), b.splitlines(keepends=True), a_name, b_name, n=1
-    )
+    if a.lstrip().startswith("<!DOCTYPE html>") and "\n" not in a.strip():
+        a_lines = [line + "\n" for line in a.replace(">", ">\n").splitlines() if line]
+        b_lines = [line + "\n" for line in b.replace(">", ">\n").splitlines() if line]
+    else:
+        a_lines = a.splitlines(keepends=True)
+        b_lines = b.splitlines(keepends=True)
+    lines = difflib.unified_diff(a_lines, b_lines, a_name, b_name, n=1)
     return "".join(list(lines)[:40])
 
 
@@ -526,7 +530,12 @@ def main() -> int:
         text = first_result.text
 
         def comparable(value: str) -> str:
-            value = re.sub(r"(· inputs |SHA-256: `[0-9a-f]{12,64}`|sha256:)[0-9a-f]{12,64}", r"\1<digest>", value)
+            value = re.sub(
+                r"(· inputs |Input Provenance SHA-256: |SHA-256:\s*`?)[0-9a-f]{12,64}(`?)",
+                r"\1<digest>\2",
+                value,
+                flags=re.I,
+            )
             return re.sub(
                 r"(input digest <code>)[0-9a-f]{12,64}(</code>)",
                 r"\1<digest>\2",

@@ -1,0 +1,3 @@
+PostOnlySlide: resting=30 best_bid=18501 best_ask=18502 (vis_ask=40)
+IcebergSweep: filled=60 fill_events=2 replenished_vis_ask=20
+TrailingStop: rally_elected=0 pullback_elected=1 filled=25

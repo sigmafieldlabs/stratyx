@@ -1,0 +1,3 @@
+Worker Tournament: candidates=3 PBO=94.4%
+Worker Walk-Forward: folds=3 IS_Sharpe=0.11 OOS_Sharpe=0.44 retention=401.9%
+Worker TCA Audit: shortfall=2.02 bps ($279.70) venues=4

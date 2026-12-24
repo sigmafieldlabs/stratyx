@@ -358,3 +358,64 @@ def test_custom_event_driven_l3_replay_and_causal_universe_strategies() -> None:
     )
     assert len(tourney.candidates) == 2
 
+
+def test_cross_asset_datasets_amm_templates_mft_and_runner_script() -> None:
+    # 1. Four cross-asset feeds & universes
+    perp = sx.datasets.l3_crypto_perp_feed()
+    assert perp.symbol == "BTCUSDT" and perp.event_count() > 100
+    fx = sx.datasets.l3_fx_spot_feed()
+    assert fx.symbol == "EURUSD" and fx.event_count() > 100
+    macro = sx.datasets.multi_asset_macro_futures_universe()
+    assert "ES" in macro.symbols() and macro.n_periods > 100
+    rv = sx.datasets.rates_credit_rv_universe()
+    assert "SOFR10Y" in rv.symbols() and rv.n_periods > 100
+
+    # 2. 16 canonical strategy templates + Uniswap v3 AMM LVR simulation
+    tpls = sx.strategy_templates()
+    assert len(tpls) == 16
+    amm = sx.simulate_concentrated_amm(
+        initial_spot=3500.0,
+        fee_whole_bps=5,
+        price_lower=3200.0,
+        price_upper=3800.0,
+        liquidity=250_000.0,
+        hedge_band_token0=0.5,
+        signed_swaps=[12.0, -35_000.0, 18.0],
+    )
+    assert amm["lp_fees_earned_quote"] > 0.0
+    assert amm["cumulative_lvr_quote"] >= 0.0
+
+    # 3. Unified StrategyScript (`Runner.backtest`) matching Rust `Runner::backtest`
+    class ScreenedMlScript(sx.Strategy):
+        def initialize(self, ctx: sx.SetupContext) -> None:
+            ctx.set_start_date(2024, 1, 1)
+            ctx.set_end_date(2025, 12, 31)
+            ctx.set_cash(500_000.0)
+            ctx.set_execution_model(
+                sx.ExecutionModel.cross_margin(5.0).fees_bps(-0.5, 2.0).latency_us(40)
+            )
+            self.btc = ctx.add_crypto("BTCUSDT", sx.Resolution.Daily, "generic_feed")
+            self.fast = ctx.ema(self.btc, 8)
+            self.slow = ctx.ema(self.btc, 21)
+            self.ml = ctx.add_ml_model(
+                self.btc,
+                sx.MlModelSpec.walk_forward_ridge_gbdt(
+                    ["ofi_zscore", "vpin_50", "frac_diff_close"]
+                ),
+            )
+
+        def on_data(self, ctx: sx.TradeContext, data: sx.DataSlice) -> None:
+            if not self.slow.is_ready:
+                return
+            boost = 0.15 if (self.ml.is_ready and self.ml.predict_bps(data) > 0.0) else 0.0
+            if self.fast.value > self.slow.value:
+                ctx.set_holdings(self.btc, 0.35 + boost, sx.Execution.AlmgrenChriss)
+            else:
+                ctx.liquidate(self.btc)
+
+    run = sx.Runner.backtest(ScreenedMlScript())
+    assert run.final_equity > 0.0
+    assert "ScreenedMlScript" in run.to_text()
+    assert "<svg" in run.to_html()
+
+

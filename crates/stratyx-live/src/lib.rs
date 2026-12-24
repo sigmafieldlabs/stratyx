@@ -337,6 +337,7 @@ mod tests {
         assert!(r2.execution_reports_processed >= 1);
         let snap = session.telemetry_snapshot(UnixNanos(3_500));
         assert_eq!(snap.positions_lots.get("AAPL").copied(), Some(3));
+        assert!(snap.unrealized_pnl.abs() < 5.0);
         let _ = session.emergency_kill_and_stop(UnixNanos(4_000))?;
         assert!(
             session

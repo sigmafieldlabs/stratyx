@@ -1,0 +1,1391 @@
+{
+  "generatedBy": "scripts/reference_docs.py",
+  "documents": [
+    {
+      "id": "python-api",
+      "title": "Python API reference",
+      "description": "Classes, functions, methods, options and generated schema models from the typed Python package.",
+      "file": "python.md",
+      "source": "docs/reference/python.md",
+      "modules": [
+        {
+          "module": "stratyx",
+          "source": "bindings/python/python/stratyx/__init__.py",
+          "symbols": [
+            {
+              "name": "ValidationError",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-validationerror"
+            },
+            {
+              "name": "ValidationError.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-validationerror-init"
+            },
+            {
+              "name": "set_show_handler",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-set-show-handler"
+            },
+            {
+              "name": "show_html",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-show-html"
+            },
+            {
+              "name": "ReplayOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-replayoutcome"
+            },
+            {
+              "name": "ExecutionOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-executionoutcome"
+            },
+            {
+              "name": "BasketExecutionOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-basketexecutionoutcome"
+            },
+            {
+              "name": "BacktestOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-backtestoutcome"
+            },
+            {
+              "name": "TournamentOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-tournamentoutcome"
+            },
+            {
+              "name": "WalkForwardOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-walkforwardoutcome"
+            },
+            {
+              "name": "BarStepContext",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-barstepcontext"
+            },
+            {
+              "name": "BarStepContext.fundamental",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-barstepcontext-fundamental"
+            },
+            {
+              "name": "TcaOutcome",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-tcaoutcome"
+            },
+            {
+              "name": "Strategy",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy"
+            },
+            {
+              "name": "Strategy.initialize",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-initialize"
+            },
+            {
+              "name": "Strategy.on_data",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-on-data"
+            },
+            {
+              "name": "Strategy.on_end_of_algorithm",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-on-end-of-algorithm"
+            },
+            {
+              "name": "Strategy.avellaneda_stoikov",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-avellaneda-stoikov"
+            },
+            {
+              "name": "Strategy.glft",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-glft"
+            },
+            {
+              "name": "Strategy.kalman_pairs",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-kalman-pairs"
+            },
+            {
+              "name": "Strategy.trend_carry",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-trend-carry"
+            },
+            {
+              "name": "Strategy.pit_factor",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-pit-factor"
+            },
+            {
+              "name": "Strategy.johansen_basket",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-johansen-basket"
+            },
+            {
+              "name": "Strategy.modular_pipeline",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-modular-pipeline"
+            },
+            {
+              "name": "Strategy.options_market_maker",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-options-market-maker"
+            },
+            {
+              "name": "Strategy.defi_amm_lp",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-defi-amm-lp"
+            },
+            {
+              "name": "Strategy.custom_weights",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-custom-weights"
+            },
+            {
+              "name": "ExecMethod",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod"
+            },
+            {
+              "name": "ExecMethod.twap",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod-twap"
+            },
+            {
+              "name": "ExecMethod.vwap",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod-vwap"
+            },
+            {
+              "name": "ExecMethod.pov",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod-pov"
+            },
+            {
+              "name": "ExecMethod.almgren_chriss",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod-almgren-chriss"
+            },
+            {
+              "name": "ExecMethod.obizhaeva_wang",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod-obizhaeva-wang"
+            },
+            {
+              "name": "OrderMandate",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-ordermandate"
+            },
+            {
+              "name": "OrderMandate.buy",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-ordermandate-buy"
+            },
+            {
+              "name": "OrderMandate.sell",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-ordermandate-sell"
+            },
+            {
+              "name": "OrderMandate.solve_basket",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-ordermandate-solve-basket"
+            },
+            {
+              "name": "RiskPolicy",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-riskpolicy"
+            },
+            {
+              "name": "RiskPolicy.create",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-riskpolicy-create"
+            },
+            {
+              "name": "Feed",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-feed"
+            },
+            {
+              "name": "Feed.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-init"
+            },
+            {
+              "name": "Feed.from_l3_csv",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-l3-csv"
+            },
+            {
+              "name": "Feed.from_bars_csv",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-bars-csv"
+            },
+            {
+              "name": "Feed.from_l3_dataframe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-l3-dataframe"
+            },
+            {
+              "name": "Feed.from_dbn_bytes",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-dbn-bytes"
+            },
+            {
+              "name": "Feed.from_framed_dbn",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-framed-dbn"
+            },
+            {
+              "name": "Feed.from_parquet_bytes",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-from-parquet-bytes"
+            },
+            {
+              "name": "Feed.symbol",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-symbol"
+            },
+            {
+              "name": "Feed.event_count",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-event-count"
+            },
+            {
+              "name": "Feed.resample",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-resample"
+            },
+            {
+              "name": "Feed.replay",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-replay"
+            },
+            {
+              "name": "Feed.replay_custom",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-replay-custom"
+            },
+            {
+              "name": "Feed.compare_execution",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-feed-compare-execution"
+            },
+            {
+              "name": "Universe",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-universe"
+            },
+            {
+              "name": "Universe.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-init"
+            },
+            {
+              "name": "Universe.from_bars_csv",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-from-bars-csv"
+            },
+            {
+              "name": "Universe.from_dataframe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-from-dataframe"
+            },
+            {
+              "name": "Universe.symbols",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-symbols"
+            },
+            {
+              "name": "Universe.benchmark_names",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-benchmark-names"
+            },
+            {
+              "name": "Universe.n_periods",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-n-periods"
+            },
+            {
+              "name": "Universe.close_prices",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-close-prices"
+            },
+            {
+              "name": "Universe.period_returns",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-period-returns"
+            },
+            {
+              "name": "Universe.close_timestamps",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-close-timestamps"
+            },
+            {
+              "name": "Universe.fundamental_as_of",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-fundamental-as-of"
+            },
+            {
+              "name": "Universe.backtest",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-backtest"
+            },
+            {
+              "name": "Universe.backtest_weights",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-backtest-weights"
+            },
+            {
+              "name": "Universe.custom_strategy",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-custom-strategy"
+            },
+            {
+              "name": "Universe.backtest_custom",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-backtest-custom"
+            },
+            {
+              "name": "Universe.compare",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-compare"
+            },
+            {
+              "name": "Universe.walk_forward",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-universe-walk-forward"
+            },
+            {
+              "name": "Tca",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-tca"
+            },
+            {
+              "name": "Tca.evaluate",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-tca-evaluate"
+            },
+            {
+              "name": "Tca.from_fills_csv",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-tca-from-fills-csv"
+            },
+            {
+              "name": "Tca.from_dataframe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-tca-from-dataframe"
+            },
+            {
+              "name": "datasets",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets"
+            },
+            {
+              "name": "datasets.file",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-file"
+            },
+            {
+              "name": "datasets.l3_equity_feed",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-l3-equity-feed"
+            },
+            {
+              "name": "datasets.l3_crypto_perp_feed",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-l3-crypto-perp-feed"
+            },
+            {
+              "name": "datasets.l3_fx_spot_feed",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-l3-fx-spot-feed"
+            },
+            {
+              "name": "datasets.multi_asset_universe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-multi-asset-universe"
+            },
+            {
+              "name": "datasets.multi_asset_macro_futures_universe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-multi-asset-macro-futures-universe"
+            },
+            {
+              "name": "datasets.rates_credit_rv_universe",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-rates-credit-rv-universe"
+            },
+            {
+              "name": "datasets.execution_mandate",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-execution-mandate"
+            },
+            {
+              "name": "datasets.sample_fills_tca",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets-sample-fills-tca"
+            },
+            {
+              "name": "almgren_chriss_schedule",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-almgren-chriss-schedule"
+            },
+            {
+              "name": "fit_johansen",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-fit-johansen"
+            },
+            {
+              "name": "fit_hawkes",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-fit-hawkes"
+            },
+            {
+              "name": "american_option_baw",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-american-option-baw"
+            },
+            {
+              "name": "calibrate_svi_smile",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-calibrate-svi-smile"
+            },
+            {
+              "name": "portfolio_risk_metrics",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-portfolio-risk-metrics"
+            },
+            {
+              "name": "evaluate_tca_json",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-evaluate-tca-json"
+            },
+            {
+              "name": "render_tearsheet",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-render-tearsheet"
+            },
+            {
+              "name": "strategy_templates",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy-templates"
+            },
+            {
+              "name": "simulate_concentrated_amm",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-simulate-concentrated-amm"
+            },
+            {
+              "name": "run_mft_bars_backtest",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-run-mft-bars-backtest"
+            },
+            {
+              "name": "Resolution",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution"
+            },
+            {
+              "name": "Resolution.Tick",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution-tick"
+            },
+            {
+              "name": "Resolution.Volume",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution-volume"
+            },
+            {
+              "name": "Resolution.Dollar",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution-dollar"
+            },
+            {
+              "name": "Resolution.DollarImbalance",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution-dollarimbalance"
+            },
+            {
+              "name": "Resolution.VolumeImbalance",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution-volumeimbalance"
+            },
+            {
+              "name": "QueueModel",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-queuemodel"
+            },
+            {
+              "name": "AccountType",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-accounttype"
+            },
+            {
+              "name": "AccountType.CrossMargin",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-accounttype-crossmargin"
+            },
+            {
+              "name": "ExecutionModel",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel"
+            },
+            {
+              "name": "ExecutionModel.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-init"
+            },
+            {
+              "name": "ExecutionModel.cash",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-cash"
+            },
+            {
+              "name": "ExecutionModel.cross_margin",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-cross-margin"
+            },
+            {
+              "name": "ExecutionModel.portfolio_margin",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-portfolio-margin"
+            },
+            {
+              "name": "ExecutionModel.fees_bps",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-fees-bps"
+            },
+            {
+              "name": "ExecutionModel.latency_us",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-latency-us"
+            },
+            {
+              "name": "ExecutionModel.queue_model",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel-queue-model"
+            },
+            {
+              "name": "RiskLimits",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-risklimits"
+            },
+            {
+              "name": "RiskLimits.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-risklimits-init"
+            },
+            {
+              "name": "Execution",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-execution"
+            },
+            {
+              "name": "Optimizer",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-optimizer"
+            },
+            {
+              "name": "Covariance",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-covariance"
+            },
+            {
+              "name": "MlModelSpec",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-mlmodelspec"
+            },
+            {
+              "name": "MlModelSpec.__init__",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-mlmodelspec-init"
+            },
+            {
+              "name": "MlModelSpec.walk_forward_ridge_gbdt",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-mlmodelspec-walk-forward-ridge-gbdt"
+            },
+            {
+              "name": "ScriptBacktestRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-scriptbacktestrun"
+            },
+            {
+              "name": "Runner",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-runner"
+            },
+            {
+              "name": "Runner.backtest",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-runner-backtest"
+            }
+          ]
+        },
+        {
+          "module": "stratyx.types",
+          "source": "bindings/python/python/stratyx/_types.py",
+          "symbols": [
+            {
+              "name": "ValidationIssueDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-validationissuedict"
+            },
+            {
+              "name": "StrategySpecDictAvellanedaStoikov",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictavellanedastoikov"
+            },
+            {
+              "name": "StrategySpecDictGlftMarketMaker",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictglftmarketmaker"
+            },
+            {
+              "name": "StrategySpecDictOptionsMarketMaker",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictoptionsmarketmaker"
+            },
+            {
+              "name": "StrategySpecDictDefiAmmLp",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictdefiammlp"
+            },
+            {
+              "name": "StrategySpecDictKalmanPairs",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictkalmanpairs"
+            },
+            {
+              "name": "StrategySpecDictTrendCarry",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdicttrendcarry"
+            },
+            {
+              "name": "StrategySpecDictCrossSectionalFactor",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictcrosssectionalfactor"
+            },
+            {
+              "name": "StrategySpecDictMlMicrostructure",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictmlmicrostructure"
+            },
+            {
+              "name": "StrategySpecDictJohansenBasket",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictjohansenbasket"
+            },
+            {
+              "name": "StrategySpecDictModularPipeline",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictmodularpipeline"
+            },
+            {
+              "name": "StrategySpecDictCustomWeights",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-strategyspecdictcustomweights"
+            },
+            {
+              "name": "ExecMethodDictTwap",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-execmethoddicttwap"
+            },
+            {
+              "name": "ExecMethodDictVwap",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-execmethoddictvwap"
+            },
+            {
+              "name": "ExecMethodDictPov",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-execmethoddictpov"
+            },
+            {
+              "name": "ExecMethodDictAlmgrenChriss",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-execmethoddictalmgrenchriss"
+            },
+            {
+              "name": "ExecMethodDictObizhaevaWang",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-execmethoddictobizhaevawang"
+            },
+            {
+              "name": "OrderMandateDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-ordermandatedict"
+            },
+            {
+              "name": "RiskPolicyDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-riskpolicydict"
+            },
+            {
+              "name": "TcaBreakdownDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-tcabreakdowndict"
+            },
+            {
+              "name": "VenueScorecardDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-venuescorecarddict"
+            },
+            {
+              "name": "CscvPboDict",
+              "kind": "class",
+              "module": "stratyx.types",
+              "anchor": "stratyx-types-cscvpbodict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "javascript-api",
+      "title": "JavaScript and TypeScript API reference",
+      "description": "Functions, classes, worker client, and generated schema types from the npm package declarations.",
+      "file": "javascript.md",
+      "source": "docs/reference/javascript.md",
+      "modules": [
+        {
+          "module": "stratyx",
+          "source": "bindings/wasm/js/index.d.ts",
+          "symbols": [
+            {
+              "name": "ValidationIssue",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-validationissue"
+            },
+            {
+              "name": "BboSnapshot",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-bbosnapshot"
+            },
+            {
+              "name": "LimitOrderOptions",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-limitorderoptions"
+            },
+            {
+              "name": "ReplayContext",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-replaycontext"
+            },
+            {
+              "name": "CustomReplayHandler",
+              "kind": "type",
+              "module": "stratyx",
+              "anchor": "stratyx-customreplayhandler"
+            },
+            {
+              "name": "BarStepContext",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-barstepcontext"
+            },
+            {
+              "name": "BacktestOptions",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-backtestoptions"
+            },
+            {
+              "name": "Report",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-report"
+            },
+            {
+              "name": "ReplayRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-replayrun"
+            },
+            {
+              "name": "ExecutionComparison",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-executioncomparison"
+            },
+            {
+              "name": "BasketExecutionRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-basketexecutionrun"
+            },
+            {
+              "name": "Feed",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-feed"
+            },
+            {
+              "name": "BacktestRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-backtestrun"
+            },
+            {
+              "name": "StrategyComparison",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-strategycomparison"
+            },
+            {
+              "name": "WalkForwardRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-walkforwardrun"
+            },
+            {
+              "name": "Universe",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-universe"
+            },
+            {
+              "name": "TcaRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-tcarun"
+            },
+            {
+              "name": "ScriptBacktestRun",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-scriptbacktestrun"
+            },
+            {
+              "name": "datasets",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-datasets"
+            },
+            {
+              "name": "Strategy",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-strategy"
+            },
+            {
+              "name": "ExecMethod",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-execmethod"
+            },
+            {
+              "name": "RiskPolicy",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-riskpolicy"
+            },
+            {
+              "name": "OrderMandate",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-ordermandate"
+            },
+            {
+              "name": "Tca",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-tca"
+            },
+            {
+              "name": "setShowHandler",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-setshowhandler"
+            },
+            {
+              "name": "solveBasketExecution",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-solvebasketexecution"
+            },
+            {
+              "name": "fitJohansen",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-fitjohansen"
+            },
+            {
+              "name": "fitHawkes",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-fithawkes"
+            },
+            {
+              "name": "calibrateSviSmile",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-calibratesvismile"
+            },
+            {
+              "name": "portfolioRiskMetrics",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-portfolioriskmetrics"
+            },
+            {
+              "name": "strategyTemplates",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-strategytemplates"
+            },
+            {
+              "name": "simulateConcentratedAmm",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-simulateconcentratedamm"
+            },
+            {
+              "name": "runMftBarsBacktest",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-runmftbarsbacktest"
+            },
+            {
+              "name": "SymbolHandle",
+              "kind": "interface",
+              "module": "stratyx",
+              "anchor": "stratyx-symbolhandle"
+            },
+            {
+              "name": "Resolution",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-resolution"
+            },
+            {
+              "name": "QueueModel",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-queuemodel"
+            },
+            {
+              "name": "AccountType",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-accounttype"
+            },
+            {
+              "name": "ExecutionModel",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-executionmodel"
+            },
+            {
+              "name": "RiskLimits",
+              "kind": "class",
+              "module": "stratyx",
+              "anchor": "stratyx-risklimits"
+            },
+            {
+              "name": "Execution",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-execution"
+            },
+            {
+              "name": "Optimizer",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-optimizer"
+            },
+            {
+              "name": "Covariance",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-covariance"
+            },
+            {
+              "name": "MlModelSpec",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-mlmodelspec"
+            },
+            {
+              "name": "Runner",
+              "kind": "const",
+              "module": "stratyx",
+              "anchor": "stratyx-runner"
+            },
+            {
+              "name": "init",
+              "kind": "function",
+              "module": "stratyx",
+              "anchor": "stratyx-init"
+            }
+          ]
+        },
+        {
+          "module": "stratyx/client.js",
+          "source": "bindings/wasm/client.d.ts",
+          "symbols": [
+            {
+              "name": "ValidationIssue",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-validationissue"
+            },
+            {
+              "name": "ValidationError",
+              "kind": "class",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-validationerror"
+            },
+            {
+              "name": "WorkerReplayResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workerreplayresponse"
+            },
+            {
+              "name": "WorkerBasketResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workerbasketresponse"
+            },
+            {
+              "name": "WorkerBacktestResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workerbacktestresponse"
+            },
+            {
+              "name": "WorkerTournamentResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workertournamentresponse"
+            },
+            {
+              "name": "WorkerWalkForwardResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workerwalkforwardresponse"
+            },
+            {
+              "name": "WorkerTcaResponse",
+              "kind": "interface",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-workertcaresponse"
+            },
+            {
+              "name": "StratyxWorkerClient",
+              "kind": "class",
+              "module": "stratyx/client.js",
+              "anchor": "stratyx-client-js-stratyxworkerclient"
+            }
+          ]
+        },
+        {
+          "module": "stratyx/types",
+          "source": "bindings/wasm/types.d.ts",
+          "symbols": [
+            {
+              "name": "ValidationIssue",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-validationissue"
+            },
+            {
+              "name": "StrategySpecAvellanedaStoikov",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecavellanedastoikov"
+            },
+            {
+              "name": "StrategySpecGlftMarketMaker",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecglftmarketmaker"
+            },
+            {
+              "name": "StrategySpecOptionsMarketMaker",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecoptionsmarketmaker"
+            },
+            {
+              "name": "StrategySpecDefiAmmLp",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecdefiammlp"
+            },
+            {
+              "name": "StrategySpecKalmanPairs",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspeckalmanpairs"
+            },
+            {
+              "name": "StrategySpecTrendCarry",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspectrendcarry"
+            },
+            {
+              "name": "StrategySpecCrossSectionalFactor",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspeccrosssectionalfactor"
+            },
+            {
+              "name": "StrategySpecMlMicrostructure",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecmlmicrostructure"
+            },
+            {
+              "name": "StrategySpecJohansenBasket",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecjohansenbasket"
+            },
+            {
+              "name": "StrategySpecModularPipeline",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspecmodularpipeline"
+            },
+            {
+              "name": "StrategySpecCustomWeights",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspeccustomweights"
+            },
+            {
+              "name": "StrategySpec",
+              "kind": "type",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-strategyspec"
+            },
+            {
+              "name": "ExecMethodTwap",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethodtwap"
+            },
+            {
+              "name": "ExecMethodVwap",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethodvwap"
+            },
+            {
+              "name": "ExecMethodPov",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethodpov"
+            },
+            {
+              "name": "ExecMethodAlmgrenChriss",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethodalmgrenchriss"
+            },
+            {
+              "name": "ExecMethodObizhaevaWang",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethodobizhaevawang"
+            },
+            {
+              "name": "ExecMethod",
+              "kind": "type",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-execmethod"
+            },
+            {
+              "name": "OrderMandate",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-ordermandate"
+            },
+            {
+              "name": "RiskPolicy",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-riskpolicy"
+            },
+            {
+              "name": "ImplementationShortfallBreakdown",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-implementationshortfallbreakdown"
+            },
+            {
+              "name": "VenueScorecard",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-venuescorecard"
+            },
+            {
+              "name": "CscvPboResult",
+              "kind": "interface",
+              "module": "stratyx/types",
+              "anchor": "stratyx-types-cscvpboresult"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

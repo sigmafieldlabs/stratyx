@@ -1,0 +1,3 @@
+Audit Backtest JSON: strategy='Kalman Dynamic-Beta Pairs' points=1044 final=$1022065.88
+  Sharpe=0.13 PSR=60.1% CF_VaR99=1.96%
+Audit TCA JSON: delay=$380.00 impact=$760.00 opp=$150.00 total=7.08 bps

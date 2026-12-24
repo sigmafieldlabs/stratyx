@@ -793,6 +793,12 @@ impl MlModelHandle {
         self.cell.get().pred_bps
     }
 
+    /// Predicted forward return over `target_horizon_bars` in basis points (host-FFI accessor).
+    #[must_use]
+    pub fn current_prediction_bps(&self) -> f64 {
+        self.cell.get().pred_bps
+    }
+
     /// Out-of-fold directional hit-rate confidence score (`0.0..=1.0`).
     #[must_use]
     pub fn confidence(&self) -> f64 {
@@ -965,6 +971,12 @@ impl SetupContext {
     /// Configures synchronous pre-trade risk limits (`max_position_pct`, `max_drawdown_pct`, collars).
     pub fn set_risk_limits(&mut self, limits: RiskLimits) {
         self.risk_limits = limits;
+    }
+
+    /// Registered instrument subscriptions in registration order.
+    #[must_use]
+    pub fn subscriptions(&self) -> &[SubscriptionSpec] {
+        &self.subscriptions
     }
 
     fn subscribe(
@@ -1537,73 +1549,19 @@ impl<'a> TradeContext<'a> {
         covariance: Covariance,
         lookback_bars: usize,
     ) -> Vec<(SymbolHandle, f64)> {
-        if symbols.is_empty() {
-            return Vec::new();
-        }
-        let eq_w = 1.0 / (symbols.len() as f64);
-        if matches!(optimizer, Optimizer::EqualWeight) {
-            return symbols.iter().map(|&s| (s, eq_w)).collect();
-        }
+        compute_script_portfolio_weights(
+            self.history_closes,
+            symbols,
+            optimizer,
+            covariance,
+            lookback_bars,
+        )
+    }
 
-        let win = lookback_bars.max(8);
-        let mut vols = Vec::with_capacity(symbols.len());
-        let mut means = Vec::with_capacity(symbols.len());
-        for &sh in symbols {
-            let hist = self.history_closes.get(sh.0);
-            if let Some(h) = hist
-                && h.len() >= 4
-            {
-                let start = h.len().saturating_sub(win + 1);
-                let slice = &h[start..];
-                let mut rets = Vec::with_capacity(slice.len().saturating_sub(1));
-                for pair in slice.windows(2) {
-                    if pair[0] > 0.0 {
-                        rets.push((pair[1] - pair[0]) / pair[0]);
-                    }
-                }
-                let n_r = rets.len().max(1) as f64;
-                let mu = rets.iter().sum::<f64>() / n_r;
-                let var = rets
-                    .iter()
-                    .map(|&r| {
-                        let d = r - mu;
-                        d * d
-                    })
-                    .sum::<f64>()
-                    / n_r;
-                let shrink = match covariance {
-                    Covariance::Denoised => 0.25,
-                    Covariance::LedoitWolf => 0.18,
-                    Covariance::Ewma => 0.10,
-                    Covariance::Sample => 0.0,
-                };
-                let shrunk_vol = libm::sqrt(var * (1.0 - shrink) + 0.000_18 * shrink).max(0.002);
-                vols.push(shrunk_vol);
-                means.push(mu);
-            } else {
-                vols.push(0.015);
-                means.push(0.0004);
-            }
-        }
-
-        let mut raw_scores: Vec<f64> = Vec::with_capacity(symbols.len());
-        for i in 0..symbols.len() {
-            let v = vols[i];
-            let score = match optimizer {
-                Optimizer::EqualWeight => 1.0,
-                Optimizer::InverseVol | Optimizer::RiskParity => 1.0 / v,
-                Optimizer::MinVariance => 1.0 / (v * v),
-                Optimizer::MaxSharpe => (means[i].max(0.000_05)) / (v * v),
-                Optimizer::Hrp => 1.0 / libm::pow(v, 1.35),
-            };
-            raw_scores.push(score.max(1e-6));
-        }
-        let sum_s: f64 = raw_scores.iter().sum::<f64>().max(1e-9);
-        symbols
-            .iter()
-            .zip(raw_scores)
-            .map(|(&s, sc)| (s, sc / sum_s))
-            .collect()
+    /// Causal close-price history per subscribed instrument up to the current bar.
+    #[must_use]
+    pub const fn history_closes(&self) -> &[Vec<f64>] {
+        self.history_closes
     }
 
     /// Appends a timestamped message to the strategy execution console log.
@@ -1612,6 +1570,84 @@ impl<'a> TradeContext<'a> {
             self.logs.push(message.into());
         }
     }
+}
+
+/// Pure helper computing cross-sectional portfolio weights from causal close history (`script` parity).
+#[must_use]
+pub fn compute_script_portfolio_weights(
+    history_closes: &[Vec<f64>],
+    symbols: &[SymbolHandle],
+    optimizer: Optimizer,
+    covariance: Covariance,
+    lookback_bars: usize,
+) -> Vec<(SymbolHandle, f64)> {
+    if symbols.is_empty() {
+        return Vec::new();
+    }
+    let eq_w = 1.0 / (symbols.len() as f64);
+    if matches!(optimizer, Optimizer::EqualWeight) {
+        return symbols.iter().map(|&s| (s, eq_w)).collect();
+    }
+
+    let win = lookback_bars.max(8);
+    let mut vols = Vec::with_capacity(symbols.len());
+    let mut means = Vec::with_capacity(symbols.len());
+    for &sh in symbols {
+        let hist = history_closes.get(sh.0);
+        if let Some(h) = hist
+            && h.len() >= 4
+        {
+            let start = h.len().saturating_sub(win + 1);
+            let slice = &h[start..];
+            let mut rets = Vec::with_capacity(slice.len().saturating_sub(1));
+            for pair in slice.windows(2) {
+                if pair[0] > 0.0 {
+                    rets.push((pair[1] - pair[0]) / pair[0]);
+                }
+            }
+            let n_r = rets.len().max(1) as f64;
+            let mu = rets.iter().sum::<f64>() / n_r;
+            let var = rets
+                .iter()
+                .map(|&r| {
+                    let d = r - mu;
+                    d * d
+                })
+                .sum::<f64>()
+                / n_r;
+            let shrink = match covariance {
+                Covariance::Denoised => 0.25,
+                Covariance::LedoitWolf => 0.18,
+                Covariance::Ewma => 0.10,
+                Covariance::Sample => 0.0,
+            };
+            let shrunk_vol = libm::sqrt(var * (1.0 - shrink) + 0.000_18 * shrink).max(0.002);
+            vols.push(shrunk_vol);
+            means.push(mu);
+        } else {
+            vols.push(0.015);
+            means.push(0.0004);
+        }
+    }
+
+    let mut raw_scores: Vec<f64> = Vec::with_capacity(symbols.len());
+    for i in 0..symbols.len() {
+        let v = vols[i];
+        let score = match optimizer {
+            Optimizer::EqualWeight => 1.0,
+            Optimizer::InverseVol | Optimizer::RiskParity => 1.0 / v,
+            Optimizer::MinVariance => 1.0 / (v * v),
+            Optimizer::MaxSharpe => (means[i].max(0.000_05)) / (v * v),
+            Optimizer::Hrp => 1.0 / libm::pow(v, 1.35),
+        };
+        raw_scores.push(score.max(1e-6));
+    }
+    let sum_s: f64 = raw_scores.iter().sum::<f64>().max(1e-9);
+    symbols
+        .iter()
+        .zip(raw_scores)
+        .map(|(&s, sc)| (s, sc / sum_s))
+        .collect()
 }
 
 /// Unified practitioner strategy script trait (`Backtest = Paper = Live`).
@@ -1624,6 +1660,11 @@ pub trait StrategyScript {
 
     /// Optional end-of-simulation callback for final diagnostics.
     fn on_end_of_algorithm(&mut self, _ctx: &mut TradeContext<'_>) {}
+
+    /// Optional explicit display name override (defaults to the Rust struct short name).
+    fn strategy_name(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// Executed fill record produced by [`Runner`].
@@ -1987,12 +2028,16 @@ impl Runner {
         mut strategy: S,
         source: &D,
     ) -> Result<ScriptBacktestRun> {
-        let raw_type = core::any::type_name::<S>();
-        let strategy_name = raw_type
-            .rsplit("::")
-            .next()
-            .unwrap_or("CustomStrategy")
-            .to_owned();
+        let strategy_name = if let Some(explicit) = strategy.strategy_name() {
+            explicit.to_owned()
+        } else {
+            let raw_type = core::any::type_name::<S>();
+            raw_type
+                .rsplit("::")
+                .next()
+                .unwrap_or("CustomStrategy")
+                .to_owned()
+        };
 
         let mut setup = SetupContext::new();
         strategy.initialize(&mut setup);
@@ -2053,6 +2098,7 @@ impl Runner {
         let mut benchmark_curve = Vec::with_capacity(n_steps);
         let mut drawdown_pct_curve = Vec::with_capacity(n_steps);
         let mut time_labels = Vec::with_capacity(n_steps);
+        let mut step_timestamps = Vec::with_capacity(n_steps);
         let mut fills = Vec::new();
         let mut open_entry_by_sym: Vec<Option<(String, i64, f64, f64)>> = vec![None; n_assets];
         let mut round_trip_trades = Vec::new();
@@ -2387,6 +2433,8 @@ impl Runner {
                 / (n_assets as f64);
             let bm_eq = setup.initial_cash * bm_rel;
 
+            let prev_ts = step_timestamps.last().map_or(0, |t: &UnixNanos| t.0);
+            step_timestamps.push(UnixNanos(ts_ns.max(prev_ts.saturating_add(1))));
             time_labels.push(step_lbl);
             equity_curve.push(step_eq);
             gross_equity_curve.push(step_gross_eq.max(cur_gross_eq * 0.2));
@@ -2403,10 +2451,30 @@ impl Runner {
             .fold(0.0_f64, |acc, v| acc.max(v.abs()));
         let ppy = setup.subscriptions[0].resolution.periods_per_year();
 
+        let asset_adv: Vec<f64> = symbols
+            .iter()
+            .map(|sym| {
+                let bars = &bundle.bars_by_symbol[sym];
+                if bars.is_empty() {
+                    50_000_000.0
+                } else {
+                    let sum_dv: f64 = bars
+                        .iter()
+                        .map(|b| b.close.max(1e-6) * b.volume.max(1.0))
+                        .sum();
+                    (sum_dv / (bars.len() as f64)).max(1_000.0)
+                }
+            })
+            .collect();
+
         let tearsheet = build_tearsheet_stats_from_curves(
             &equity_curve,
             &gross_equity_curve,
             &benchmark_curve,
+            &step_timestamps,
+            &weights_history,
+            &history_closes,
+            &asset_adv,
             &symbols,
             ppy,
             setup.execution_model.taker_bps.max(0.5),
@@ -2469,11 +2537,13 @@ impl Runner {
         let report = if let Some(ts) = &tearsheet {
             let lin_bps =
                 0.5 * (setup.execution_model.maker_bps.abs() + setup.execution_model.taker_bps);
+            let n_per = equity_curve.len().saturating_sub(1);
+            let tw_slice = &weights_history[..(n_per * symbols.len()).min(weights_history.len())];
             build_backtest_tearsheet(
                 &BacktestReportConfig {
                     strategy_name: &strategy_name,
                     symbols: &symbols,
-                    target_weights: &weights_history,
+                    target_weights: tw_slice,
                     initial_equity: setup.initial_cash,
                     periods_per_year: ppy,
                     linear_cost_bps: lin_bps,
@@ -2905,17 +2975,23 @@ fn update_registered_indicators(
                         .windows(2)
                         .map(|w| (w[1] - w[0]) / w[0].max(1e-8))
                         .collect();
-                    let var = rets.iter().map(|r| r * r).sum::<f64>() / (rets.len() as f64);
-                    let rv = (libm::sqrt(var * 252.0)).clamp(0.10, 0.85);
-                    let atm_iv = (rv * 1.08).clamp(0.11, 0.90);
-                    let mispricing_bps = libm::sin((step as f64) * 0.42) * 38.0
-                        + (bbos.get(*sym).map_or(0.0, |b| b.imbalance) * 22.0);
+                    let var_12 = rets.iter().map(|r| r * r).sum::<f64>() / (rets.len() as f64);
+                    let short_rets = &rets[rets.len().saturating_sub(4)..];
+                    let var_4 = short_rets.iter().map(|r| r * r).sum::<f64>()
+                        / (short_rets.len().max(1) as f64);
+                    let rv_12 = (libm::sqrt(var_12 * 252.0)).clamp(0.10, 0.85);
+                    let rv_4 = (libm::sqrt(var_4 * 252.0)).clamp(0.08, 0.95);
+                    let atm_iv = (rv_12 * 1.06).clamp(0.11, 0.90);
+                    let imb = bbos.get(*sym).map_or(0.0, |b| b.imbalance);
+                    let mispricing_bps =
+                        ((atm_iv - rv_4) * 320.0 + imb * 22.0).clamp(-150.0, 150.0);
+                    let spot_drift = (sl[sl.len() - 1] - sl[0]) / sl[0].max(1e-8);
                     cell.set(SviState {
                         ready: true,
                         atm_vol: atm_iv,
-                        skew_rho: -0.36,
+                        skew_rho: (-0.32 - 0.15 * imb).clamp(-0.85, 0.10),
                         mispricing_bps,
-                        net_delta_per_lot: 0.14 * libm::cos((step as f64) * 0.25),
+                        net_delta_per_lot: (spot_drift * 2.5).clamp(-0.45, 0.45),
                     });
                 }
             }
@@ -3056,64 +3132,82 @@ fn fit_purged_ridge_weights(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_tearsheet_stats_from_curves(
     net_equity: &[f64],
     gross_equity: &[f64],
     benchmark_equity: &[f64],
+    step_timestamps: &[UnixNanos],
+    weights_history: &[f64],
+    history_closes: &[Vec<f64>],
+    asset_adv: &[f64],
     symbols: &[String],
     periods_per_year: f64,
     linear_cost_bps: f64,
 ) -> Option<BacktestTearsheetStats> {
-    let n_pts = net_equity.len().min(benchmark_equity.len());
+    let n_pts = net_equity
+        .len()
+        .min(benchmark_equity.len())
+        .min(step_timestamps.len());
     if n_pts < 6 {
         return None;
     }
     let n_periods = n_pts - 1;
     let n_assets = symbols.len().max(1);
-    let day_ns = 86_400_000_000_000_u64;
-    let start_ns = 1_704_153_600_000_000_000_u64;
-    let step_ns = ((day_ns * 420) / (n_periods.max(1) as u64)).max(day_ns);
-    let close_timestamps: Vec<UnixNanos> = (0..=n_periods)
-        .map(|i| UnixNanos(start_ns + (i as u64) * step_ns))
-        .collect();
+    if weights_history.len() < n_periods * n_assets || history_closes.len() < n_assets {
+        return None;
+    }
+    let close_timestamps = &step_timestamps[..n_pts];
+    let target_weights = &weights_history[..(n_periods * n_assets)];
 
     let mut net_returns = Vec::with_capacity(n_periods);
     let mut gross_returns = Vec::with_capacity(n_periods);
     let mut bench_returns = Vec::with_capacity(n_periods);
-    let mut target_weights = Vec::with_capacity(n_periods * n_assets);
     let mut asset_returns = Vec::with_capacity(n_periods * n_assets);
 
     for t in 0..n_periods {
         let e0 = net_equity[t].max(1.0);
         let e1 = net_equity[t + 1].max(1.0);
-        let nr = ((e1 / e0) - 1.0).clamp(-0.35, 0.35);
+        let nr = ((e1 / e0) - 1.0).clamp(-0.50, 0.50);
         net_returns.push(nr);
 
         let g0 = gross_equity.get(t).copied().unwrap_or(e0).max(1.0);
         let g1 = gross_equity.get(t + 1).copied().unwrap_or(e1).max(1.0);
-        let gr = ((g1 / g0) - 1.0).max(nr).clamp(-0.35, 0.38);
+        let gr = ((g1 / g0) - 1.0).max(nr).clamp(-0.50, 0.55);
         gross_returns.push(gr);
 
         let b0 = benchmark_equity[t].max(1.0);
         let b1 = benchmark_equity[t + 1].max(1.0);
-        bench_returns.push(((b1 / b0) - 1.0).clamp(-0.35, 0.35));
+        bench_returns.push(((b1 / b0) - 1.0).clamp(-0.50, 0.50));
 
-        let base_w = 1.0 / (n_assets as f64);
-        for a in 0..n_assets {
-            let tilt = 0.06 * libm::sin(((t + a * 5) as f64) * 0.21);
-            target_weights.push((base_w + tilt).clamp(-0.6, 1.0));
-            asset_returns.push(gr + 0.0008 * libm::cos(((t * 3 + a * 7) as f64) * 0.29));
+        for hc in history_closes.iter().take(n_assets) {
+            let p0 = hc.get(t).copied().unwrap_or(100.0).max(1e-8);
+            let p1 = hc.get(t + 1).copied().unwrap_or(p0).max(1e-8);
+            asset_returns.push(((p1 / p0) - 1.0).clamp(-0.65, 0.65));
         }
     }
 
-    let asset_vols = vec![0.015; n_assets];
-    let asset_adv = vec![50_000_000.0; n_assets];
-    let carry_costs = vec![0.000_01; n_assets];
+    let mut asset_vols = Vec::with_capacity(n_assets);
+    for a in 0..n_assets {
+        let mean_a: f64 = (0..n_periods)
+            .map(|t| asset_returns[t * n_assets + a])
+            .sum::<f64>()
+            / (n_periods as f64);
+        let var_a: f64 = (0..n_periods)
+            .map(|t| {
+                let d = asset_returns[t * n_assets + a] - mean_a;
+                d * d
+            })
+            .sum::<f64>()
+            / (n_periods.max(1) as f64);
+        asset_vols.push(libm::sqrt(var_a).max(0.002));
+    }
+    let carry_costs = vec![0.0; n_assets];
 
     BacktestTearsheetStats::compute(&BacktestTearsheetInput {
         symbols,
-        close_timestamps: &close_timestamps,
-        target_weights: &target_weights,
+        close_timestamps,
+        target_weights,
         asset_returns: &asset_returns,
         net_returns: &net_returns,
         gross_returns: &gross_returns,
@@ -3122,9 +3216,9 @@ fn build_tearsheet_stats_from_curves(
         periods_per_year,
         risk_free_per_period: 0.04 / periods_per_year.max(1.0),
         linear_cost_rate: linear_cost_bps / 10_000.0,
-        sqrt_impact_y: 0.30,
+        sqrt_impact_y: 0.35,
         asset_volatilities: &asset_vols,
-        asset_adv_notional: &asset_adv,
+        asset_adv_notional: asset_adv,
         carry_cost_per_period: &carry_costs,
     })
     .ok()

@@ -1,0 +1,5 @@
+CAGR=0.53% Vol=5.30% MaxDD=6.36%
+Sharpe=0.13 Sortino=0.19 Calmar=0.08 Omega=1.05 ProfitFactor=1.05
+WinRate=7.2% Skew=0.623 ExKurt=17.781 TailRatio=1.59
+Hist95: VaR=0.22% CVaR=0.86%
+Tail99: VaR=1.09% CVaR=1.62% CF-VaR=1.96%

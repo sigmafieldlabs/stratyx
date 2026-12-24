@@ -1,0 +1,19 @@
+lambda=1e-06 | slice1= 19.5% | mid_inv=  22946
+lambda=1e-04 | slice1= 75.3% | mid_inv=    750
+lambda=5e-04 | slice1= 95.6% | mid_inv=      4
+================================================================================
+STRATYX OPTIMAL EXECUTION — AAPL Buy 50000 Shares — Execution Frontier
+Horizon 30m (10 slices) | Arrival $185.00
+================================================================================
+Parent Notional                                             $9250000 (10 slices)
+Lowest Expected IS                            7.68 bps (Almgren-Chriss (λ=1e-6))
+Lowest Timing Risk                            2.03 bps (Almgren-Chriss (λ=5e-4))
+Schedules Evaluated                                    3 (AC / OW / VWAP / TWAP)
+--------------------------------------------------------------------------------
+[Pre-Trade Cost vs. Timing-Risk Efficient Frontier]
+Algorithm                Expected IS  Timing Std  Slice 1 Load
+Almgren-Chriss (λ=1e-6)  7.68 bps     21.01 bps   11.9%
+Almgren-Chriss (λ=1e-4)  14.35 bps    6.27 bps    56.8%
+Almgren-Chriss (λ=5e-4)  21.96 bps    2.03 bps    84.7%
+--------------------------------------------------------------------------------
+

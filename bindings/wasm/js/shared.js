@@ -69,6 +69,7 @@ export function installFacade() {
     BasketExecutionRun,
     Feed,
     BacktestRun,
+    ScriptBacktestRun,
     StrategyComparison,
     WalkForwardRun,
     Universe,
@@ -82,6 +83,7 @@ export function installFacade() {
     BasketExecutionRun,
     Feed,
     BacktestRun,
+    ScriptBacktestRun,
     StrategyComparison,
     WalkForwardRun,
     Universe,
@@ -102,6 +104,7 @@ export function installFacade() {
     ExecutionComparison,
     BasketExecutionRun,
     BacktestRun,
+    ScriptBacktestRun,
     StrategyComparison,
     WalkForwardRun,
     TcaRun,
@@ -337,7 +340,11 @@ export function installFacade() {
 export const datasets = {
   file: (name) => raw.datasetFile(name),
   l3EquityFeed: () => raw.Feed.datasetL3Equity(),
+  l3CryptoPerpFeed: () => raw.Feed.datasetL3CryptoPerp(),
+  l3FxSpotFeed: () => raw.Feed.datasetL3FxSpot(),
   multiAssetUniverse: () => raw.Universe.datasetMultiAsset(),
+  multiAssetMacroFuturesUniverse: () => raw.Universe.datasetMacroFutures(),
+  ratesCreditRvUniverse: () => raw.Universe.datasetRatesCreditRv(),
   executionMandate: () => JSON.parse(raw.datasetExecutionMandateJson()),
   sampleFillsTca: () => raw.datasetSampleTca(),
 };
@@ -522,3 +529,464 @@ export function portfolioRiskMetrics(returns, periodsPerYear = 252.0, riskFreePe
   const buf = returns instanceof Float64Array ? returns : Float64Array.from(returns);
   return JSON.parse(raw.portfolioRiskMetricsJson(buf, periodsPerYear, riskFreePerPeriod));
 }
+
+export function strategyTemplates() {
+  return JSON.parse(raw.listStrategyTemplatesJson());
+}
+
+export function simulateConcentratedAmm(opts = {}) {
+  const initialSpot = opts.initialSpot ?? opts.initial_spot ?? 3_500.0;
+  const feeWholeBps = opts.feeWholeBps ?? opts.fee_whole_bps ?? 5;
+  const priceLower = opts.priceLower ?? opts.price_lower ?? 3_200.0;
+  const priceUpper = opts.priceUpper ?? opts.price_upper ?? 3_800.0;
+  const liquidity = opts.liquidity ?? 250_000.0;
+  const hedgeBandToken0 = opts.hedgeBandToken0 ?? opts.hedge_band_token0 ?? 0.5;
+  const rawSwaps = opts.signedSwaps ?? opts.signed_swaps ?? [];
+  const swapsBuf = rawSwaps instanceof Float64Array ? rawSwaps : Float64Array.from(rawSwaps, Number);
+  return JSON.parse(
+    raw.simulateConcentratedAmmJson(
+      initialSpot,
+      feeWholeBps,
+      priceLower,
+      priceUpper,
+      liquidity,
+      hedgeBandToken0,
+      swapsBuf,
+    ),
+  );
+}
+
+export function runMftBarsBacktest(barsCsv, handler, opts = {}) {
+  const initialCash = opts.initialCash ?? opts.initial_cash ?? 1_000_000.0;
+  const priceScale = opts.priceScale ?? opts.price_scale ?? 100.0;
+  const isObj =
+    handler !== null &&
+    typeof handler === 'object' &&
+    (typeof handler.onBar === 'function' || typeof handler.on_bar === 'function');
+  const barFn = isObj
+    ? (handler.onBar ?? handler.on_bar).bind(handler)
+    : handler;
+  if (typeof barFn !== 'function') {
+    throw new TypeError('runMftBarsBacktest expects a (ctx, bar) callback or { onBar(ctx, bar) }');
+  }
+  const bridgeBar = (state, bar) => {
+    const cmds = [];
+    const ctx = {
+      nowNs: state.nowNs,
+      cashBalance: state.cashBalance,
+      positionLots(symbol) {
+        return Math.trunc(state.positions?.[symbol] ?? 0);
+      },
+      buyMarket(symbol, qty) {
+        cmds.push({ kind: 'market', symbol, side: 'Buy', qty: Math.trunc(qty) });
+      },
+      sellMarket(symbol, qty) {
+        cmds.push({ kind: 'market', symbol, side: 'Sell', qty: Math.trunc(qty) });
+      },
+      buyLimit(symbol, price, qty) {
+        cmds.push({ kind: 'limit', symbol, side: 'Buy', price: Number(price), qty: Math.trunc(qty) });
+      },
+      sellLimit(symbol, price, qty) {
+        cmds.push({ kind: 'limit', symbol, side: 'Sell', price: Number(price), qty: Math.trunc(qty) });
+      },
+      submitBracket(symbol, side, takeProfit, stopLoss, qty) {
+        cmds.push({
+          kind: 'bracket',
+          symbol,
+          side: String(side).toLowerCase() === 'sell' ? 'Sell' : 'Buy',
+          takeProfit: Number(takeProfit),
+          stopLoss: Number(stopLoss),
+          qty: Math.trunc(qty),
+        });
+      },
+      cancelAll(symbol = undefined) {
+        cmds.push({ kind: 'cancelAll', symbol });
+      },
+    };
+    barFn(ctx, bar);
+    return cmds;
+  };
+  return JSON.parse(raw.runMftBarsBacktestJson(barsCsv, bridgeBar, initialCash, priceScale));
+}
+
+export const Resolution = Object.freeze({
+  TickL3: { kind: 'TickL3', param: 0 },
+  Second: { kind: 'Second', param: 1 },
+  Minute: { kind: 'Minute', param: 60 },
+  Hour: { kind: 'Hour', param: 3600 },
+  Daily: { kind: 'Daily', param: 86400 },
+  Monthly: { kind: 'Monthly', param: 2592000 },
+  Tick: (tradesPerBar) => ({ kind: 'Tick', param: Math.trunc(tradesPerBar) }),
+  Volume: (lotsPerBar) => ({ kind: 'Volume', param: Math.trunc(lotsPerBar) }),
+  Dollar: (notionalPerBar) => ({ kind: 'Dollar', param: Math.trunc(notionalPerBar) }),
+  DollarImbalance: (thresholdUsd) => ({ kind: 'DollarImbalance', param: Math.trunc(thresholdUsd) }),
+  VolumeImbalance: (thresholdLots) => ({
+    kind: 'VolumeImbalance',
+    param: Math.trunc(thresholdLots),
+  }),
+});
+
+export const QueueModel = Object.freeze({
+  ExactL3Fifo: 'ExactL3Fifo',
+  PowerLawFifo: 'PowerLawFifo',
+  ProRata: 'ProRata',
+  PessimisticTail: 'PessimisticTail',
+});
+
+export const AccountType = Object.freeze({
+  Cash: { kind: 'Cash', maxLeverage: 1.0 },
+  PortfolioMargin: { kind: 'PortfolioMargin', maxLeverage: 6.0 },
+  CrossMargin: (maxLeverage = 5.0) => ({ kind: 'CrossMargin', maxLeverage: Number(maxLeverage) }),
+});
+
+export class ExecutionModel {
+  constructor(
+    account = AccountType.PortfolioMargin,
+    makerBps = -0.2,
+    takerBps = 1.0,
+    latencyUs = 50,
+    queueModel = QueueModel.PowerLawFifo,
+  ) {
+    this.accountKind = account?.kind ?? 'PortfolioMargin';
+    this.maxLeverage = account?.maxLeverage ?? 5.0;
+    this.makerBps = Number(makerBps);
+    this.takerBps = Number(takerBps);
+    this.latencyUs = Math.trunc(latencyUs);
+    this.queueModel = String(queueModel);
+  }
+
+  static cash() {
+    return new ExecutionModel(AccountType.Cash, 0.0, 1.5);
+  }
+
+  static crossMargin(maxLeverage = 5.0) {
+    return new ExecutionModel(AccountType.CrossMargin(maxLeverage), -0.2, 1.0);
+  }
+
+  static portfolioMargin() {
+    return new ExecutionModel(AccountType.PortfolioMargin, -0.2, 1.0);
+  }
+
+  feesBps(makerBps, takerBps) {
+    this.makerBps = Number(makerBps);
+    this.takerBps = Number(takerBps);
+    return this;
+  }
+
+   setLatencyUs(latencyUs) {
+    this.latencyUs = Math.trunc(latencyUs);
+    return this;
+  }
+
+  setQueueModel(queueModel) {
+    this.queueModel = String(queueModel);
+    return this;
+  }
+}
+
+export class RiskLimits {
+  constructor(opts = {}) {
+    this.maxPositionPct = Number(opts.maxPositionPct ?? opts.max_position_pct ?? 1.0);
+    this.maxOrderLots = Math.trunc(opts.maxOrderLots ?? opts.max_order_lots ?? 5_000);
+    this.maxPositionLots = Math.trunc(opts.maxPositionLots ?? opts.max_position_lots ?? 25_000);
+    this.maxDrawdownPct = Number(opts.maxDrawdownPct ?? opts.max_drawdown_pct ?? 15.0);
+    this.priceCollarBps = Number(opts.priceCollarBps ?? opts.price_collar_bps ?? 300.0);
+  }
+}
+
+export const Execution = Object.freeze({
+  Market: 'Market',
+  PostOnlyPeg: 'PostOnlyPeg',
+  Twap: 'Twap',
+  Vwap: 'Vwap',
+  AlmgrenChriss: 'AlmgrenChriss',
+  ObizhaevaWang: 'ObizhaevaWang',
+});
+
+export const Optimizer = Object.freeze({
+  EqualWeight: 'EqualWeight',
+  InverseVol: 'InverseVol',
+  RiskParity: 'RiskParity',
+  MinVariance: 'MinVariance',
+  MaxSharpe: 'MaxSharpe',
+  Hrp: 'Hrp',
+});
+
+export const Covariance = Object.freeze({
+  Sample: 'Sample',
+  Ewma: 'Ewma',
+  LedoitWolf: 'LedoitWolf',
+  Denoised: 'Denoised',
+});
+
+export const MlModelSpec = Object.freeze({
+  walkForwardRidgeGbdt(features, opts = {}) {
+    return {
+      features: Array.from(features, String),
+      targetHorizonBars: Math.trunc(opts.targetHorizonBars ?? opts.target_horizon_bars ?? 5),
+      trainWindowBars: Math.trunc(opts.trainWindowBars ?? opts.train_window_bars ?? 120),
+      retrainEveryBars: Math.trunc(opts.retrainEveryBars ?? opts.retrain_every_bars ?? 25),
+      purgeEmbargoBars: Math.trunc(opts.purgeEmbargoBars ?? opts.purge_embargo_bars ?? 5),
+    };
+  },
+});
+
+export const Runner = {
+  backtest(strategy, opts = {}) {
+    const initFn = strategy?.initialize?.bind(strategy);
+    const dataFn = (strategy?.onData ?? strategy?.on_data)?.bind(strategy);
+    const endFn = (strategy?.onEndOfAlgorithm ?? strategy?.on_end_of_algorithm)?.bind(strategy);
+    if (typeof initFn !== 'function' || typeof dataFn !== 'function') {
+      throw new TypeError(
+        'Runner.backtest expects an object with initialize(ctx) and onData(ctx, data)',
+      );
+    }
+    const clsName =
+      opts.name ??
+      (strategy.constructor && strategy.constructor.name !== 'Object'
+        ? strategy.constructor.name
+        : 'CustomStrategy');
+
+    const handles = [];
+    const indRefs = [];
+    let latestIndSnap = [];
+
+    const mkHandle = (symbol) => {
+      const clean = String(symbol).trim().toUpperCase();
+      const existing = handles.find((h) => h.symbol === clean);
+      if (existing) return existing;
+      const h = Object.freeze({ idx: handles.length, symbol: clean });
+      handles.push(h);
+      return h;
+    };
+
+    const mkScalarInd = (slot) => ({
+      get isReady() {
+        return Boolean(latestIndSnap[slot]?.ready);
+      },
+      get value() {
+        return Number(latestIndSnap[slot]?.value ?? 0);
+      },
+    });
+
+    const onInit = () => {
+      const spec = {
+        start: null,
+        end: null,
+        cash: null,
+        executionModel: null,
+        riskLimits: null,
+        subs: [],
+        universe: null,
+        indicators: [],
+      };
+      const addSub = (symbol, kind, resolution, venue = '') => {
+        const h = mkHandle(symbol);
+        if (!spec.subs.some((s) => s.symbol === h.symbol)) {
+          spec.subs.push({ symbol: h.symbol, kind, resolution, venue: String(venue ?? '') });
+        }
+        return h;
+      };
+      const regInd = (entry, viewFactory) => {
+        const slot = spec.indicators.length;
+        spec.indicators.push(entry);
+        const view = viewFactory(slot);
+        indRefs.push(view);
+        return view;
+      };
+
+      const setupCtx = {
+        setStartDate: (y, m, d) => {
+          spec.start = [y, m, d, 0, 0, 0];
+        },
+        setStartDatetime: (y, m, d, hh = 0, mm = 0, ss = 0) => {
+          spec.start = [y, m, d, hh, mm, ss];
+        },
+        setEndDate: (y, m, d) => {
+          spec.end = [y, m, d, 23, 59, 59];
+        },
+        setEndDatetime: (y, m, d, hh = 23, mm = 59, ss = 59) => {
+          spec.end = [y, m, d, hh, mm, ss];
+        },
+        setCash: (c) => {
+          spec.cash = Number(c);
+        },
+        setExecutionModel: (m) => {
+          spec.executionModel = m;
+        },
+        setRiskLimits: (limits) => {
+          spec.riskLimits = limits instanceof RiskLimits ? limits : new RiskLimits(limits);
+        },
+        addEquity: (s, r = Resolution.Daily, v = '') => addSub(s, 'Equity', r, v),
+        addCrypto: (s, r = Resolution.Hour, v = '') => addSub(s, 'Crypto', r, v),
+        addFuture: (s, r = Resolution.Hour, v = '') => addSub(s, 'Future', r, v),
+        addForex: (s, r = Resolution.Hour, v = '') => addSub(s, 'Forex', r, v),
+        addOption: (s, r = Resolution.Hour, v = '') => addSub(s, 'Option', r, v),
+        addRates: (s, r = Resolution.Daily, v = '') => addSub(s, 'Rates', r, v),
+        addCredit: (s, r = Resolution.Daily, v = '') => addSub(s, 'Credit', r, v),
+        addUniverse: (source, rebalance, coarse, fine) => {
+          for (const sym of ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'JPM', 'GOOGL', 'META', 'AVGO']) {
+            mkHandle(sym);
+          }
+          spec.universe = { source: String(source), rebalance, coarse, fine };
+        },
+        ema: (s, period = 14) => regInd({ kind: 'ema', sym: s.idx, period }, mkScalarInd),
+        sma: (s, period = 20) => regInd({ kind: 'sma', sym: s.idx, period }, mkScalarInd),
+        rsi: (s, period = 14) => regInd({ kind: 'rsi', sym: s.idx, period }, mkScalarInd),
+        atr: (s, period = 14) => regInd({ kind: 'atr', sym: s.idx, period }, mkScalarInd),
+        rollingVol: (s, period = 20) =>
+          regInd({ kind: 'rollingVol', sym: s.idx, period }, mkScalarInd),
+        ofi: (s, window = 20) =>
+          regInd({ kind: 'ofi', sym: s.idx, period: window }, mkScalarInd),
+        vpin: (s, buckets = 30) =>
+          regInd({ kind: 'vpin', sym: s.idx, period: buckets }, mkScalarInd),
+        bollinger: (s, period = 20, numStd = 2.0) =>
+          regInd({ kind: 'bollinger', sym: s.idx, period, numStd }, (slot) => ({
+            get isReady() {
+              return Boolean(latestIndSnap[slot]?.ready);
+            },
+            get upper() {
+              return Number(latestIndSnap[slot]?.upper ?? 0);
+            },
+            get middle() {
+              return Number(latestIndSnap[slot]?.middle ?? 0);
+            },
+            get lower() {
+              return Number(latestIndSnap[slot]?.lower ?? 0);
+            },
+            get percentB() {
+              return Number(latestIndSnap[slot]?.percentB ?? 0.5);
+            },
+          })),
+        kalmanSpread: (a, b) =>
+          regInd({ kind: 'kalman', sym: a.idx, symB: b.idx }, (slot) => ({
+            get isReady() {
+              return Boolean(latestIndSnap[slot]?.ready);
+            },
+            get hedgeRatio() {
+              return Number(latestIndSnap[slot]?.hedgeRatio ?? 1);
+            },
+            get spread() {
+              return Number(latestIndSnap[slot]?.spread ?? 0);
+            },
+            get zScore() {
+              return Number(latestIndSnap[slot]?.zScore ?? 0);
+            },
+          })),
+        sviSurface: (u) =>
+          regInd({ kind: 'svi', sym: u.idx }, (slot) => ({
+            get isReady() {
+              return Boolean(latestIndSnap[slot]?.ready);
+            },
+            get atmVol() {
+              return Number(latestIndSnap[slot]?.atmVol ?? 0);
+            },
+            get skewRho() {
+              return Number(latestIndSnap[slot]?.skewRho ?? 0);
+            },
+            get mispricingBps() {
+              return Number(latestIndSnap[slot]?.mispricingBps ?? 0);
+            },
+            get netDeltaPerLot() {
+              return Number(latestIndSnap[slot]?.netDeltaPerLot ?? 0);
+            },
+          })),
+        addMlModel: (s, mlSpec) =>
+          regInd({ kind: 'ml', sym: s.idx, ...mlSpec }, (slot) => ({
+            get isReady() {
+              return Boolean(latestIndSnap[slot]?.ready);
+            },
+            predictBps() {
+              return Number(latestIndSnap[slot]?.predBps ?? 0);
+            },
+            get confidence() {
+              return Number(latestIndSnap[slot]?.confidence ?? 0);
+            },
+          })),
+      };
+      initFn(setupCtx);
+      return spec;
+    };
+
+    const onData = (state) => {
+      latestIndSnap = state.indicators ?? [];
+      const cmds = [];
+      const dataView = {
+        stepIndex: state.stepIndex,
+        timestampNs: state.timestampNs,
+        activeUniverse: (state.activeIndices ?? []).map((i) => handles[i]).filter(Boolean),
+        isUniverseRebalanceDay: Boolean(state.isUniverseRebalanceDay),
+        close: (s) => Number(state.closes?.[s.idx] ?? 0),
+        bar: (s) => state.bars?.[s.idx] ?? null,
+        bbo: (s) => state.bbos?.[s.idx],
+        fundamental: (s) => state.fundamentals?.[s.idx] ?? null,
+      };
+      const tradeCtx = {
+        portfolioEquity: state.portfolioEquity,
+        cash: state.cash,
+        positionLots: (s) => Math.trunc(state.positionLots?.[s.idx] ?? 0),
+        positionWeight: (s) => Number(state.positionWeights?.[s.idx] ?? 0),
+        estimatedRoundTripCostBps: (s) => Number(state.roundTripCostsBps?.[s.idx] ?? 1.5),
+        setHoldings: (s, targetWeight, exec = Execution.AlmgrenChriss) => {
+          cmds.push({ kind: 'setHoldings', idx: s.idx, weight: Number(targetWeight), exec });
+        },
+        setPortfolioTargets: (targets, exec = Execution.AlmgrenChriss) => {
+          const entries = Array.isArray(targets) ? targets : targets instanceof Map ? Array.from(targets.entries()) : [];
+          for (const [h, w] of entries) {
+            cmds.push({ kind: 'setHoldings', idx: h.idx, weight: Number(w), exec });
+          }
+        },
+        orderLots: (s, deltaLots, exec = Execution.Market) => {
+          cmds.push({ kind: 'orderLots', idx: s.idx, delta: Math.trunc(deltaLots), exec });
+        },
+        quoteTwoSided: (s, bid, ask, quoteLots, postOnly = true) => {
+          cmds.push({
+            kind: 'quoteTwoSided',
+            idx: s.idx,
+            bid: Number(bid),
+            ask: Number(ask),
+            lots: Math.trunc(quoteLots),
+            postOnly: Boolean(postOnly),
+          });
+        },
+        liquidate: (s) => {
+          cmds.push({ kind: 'liquidate', idx: s.idx });
+        },
+        liquidateAll: () => {
+          cmds.push({ kind: 'liquidateAll' });
+        },
+        optimizePortfolio: (
+          syms,
+          optimizer = Optimizer.Hrp,
+          covariance = Covariance.Denoised,
+          lookbackBars = 63,
+        ) => {
+          const idxs = syms.map((h) => h.idx);
+          const pairs = state.optimizeFn(idxs, String(optimizer), String(covariance), lookbackBars);
+          return pairs.map(([idx, w]) => [handles[idx], w]);
+        },
+        log: (msg) => {
+          cmds.push({ kind: 'log', msg: String(msg) });
+        },
+      };
+      dataFn(tradeCtx, dataView);
+      return cmds;
+    };
+
+    const onEnd = endFn
+      ? (state) => {
+          const cmds = [];
+          const tradeCtx = {
+            portfolioEquity: state.portfolioEquity,
+            cash: state.cash,
+            liquidateAll: () => cmds.push({ kind: 'liquidateAll' }),
+            log: (msg) => cmds.push({ kind: 'log', msg: String(msg) }),
+          };
+          endFn(tradeCtx);
+          return cmds;
+        }
+      : undefined;
+
+    return raw.runStrategyScript(clsName, onInit, onData, onEnd);
+  },
+};

@@ -1,0 +1,6 @@
+Equity MBO: AAPL | 606 events
+Crypto Perp: BTCUSDT | 261 events
+FX Spot ECN: EURUSD | 225 events
+Fixture aapl_l3.csv: 26 rows
+Fixture multi_venue_fills.csv: 7 rows
+Fixture pit_fundamentals.csv: 35 rows

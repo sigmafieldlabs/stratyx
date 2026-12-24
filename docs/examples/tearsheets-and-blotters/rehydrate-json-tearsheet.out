@@ -1,0 +1,19 @@
+================================================================================
+STRATYX DESK BLOTTER — Rehydrated Execution & Alpha Desk (AAPL)
+Stratyx 0.1.0
+================================================================================
+Net Sharpe Ratio                                                            2.45
+Deflated Sharpe (DSR)                                                      96.4%
+Max Drawdown                                                               3.85%
+Executed Fills                                                              1420
+TCA Shortfall                                               +9.18 bps ($+170.00)
+--------------------------------------------------------------------------------
+[Perold 4-Part Implementation Shortfall]
+Component                       Cost (Cash)
+Delay Slippage                  +45.00
+Execution / Market Impact       +112.50
+Unfilled Opportunity Cost       +28.00
+Explicit Fees / Rebates         -15.50
+Total Implementation Shortfall  +170.00 (+9.18 bps)
+--------------------------------------------------------------------------------
+Rehydrated HTML charts: svgs=5 waterfall=true

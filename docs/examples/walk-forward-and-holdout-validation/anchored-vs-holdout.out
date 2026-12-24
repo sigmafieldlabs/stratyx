@@ -1,0 +1,28 @@
+Holdout  | is=0.04 | oos=0.50 | ret=14.13
+Anchored | is=0.22 | oos=0.21 | ret=0.93
+================================================================================
+STRATYX WALK-FORWARD VALIDATION — Walk-Forward Out-of-Sample Validation (6 Fo...
+5 Assets | 683 OOS Bars | 4 Candidates
+OOS Sharpe Retention: 93.5% | Stitched OOS SR: 0.21 | Walk-Forward Folds: 6 F...
+================================================================================
+Stitched OOS Sharpe                                          0.21 (Mean IS 0.22)
+Sharpe Retention                                           93.5% (OOS / Mean IS)
+OOS Max Drawdown                                  −2.49% (6 Out-of-Sample Folds)
+OOS Friction Paid                               $38.3K (Includes Fold Hand-offs)
+================================================================================
+§ Stitched Out-of-Sample Growth & Drawdowns
+================================================================================
+§ In-Sample to Out-of-Sample Sharpe Retention
+================================================================================
+§ Chronological Fold Breakdown
+--------------------------------------------------------------------------------
+[Chronological Walk-Forward Fold Selection & OOS Retention]
+Fold    Train Window         OOS Test Window      Selected Winner  IS SR  OOS SR
+Fold 1  2023-01-03 .. 20...  2024-05-21 .. 20...  TSMOM 30d        0.38   -0.68
+Fold 2  2023-01-03 .. 20...  2024-11-19 .. 20...  TSMOM 30d        0.14   0.34
+Fold 3  2023-01-03 .. 20...  2025-05-20 .. 20...  TSMOM 30d        0.19   -2.76
+Fold 4  2023-01-03 .. 20...  2025-11-18 .. 20...  Kalman 1.9z      0.13   0.98
+Fold 5  2023-01-03 .. 20...  2026-05-19 .. 20...  Kalman 1.9z      0.25   0.16
+Fold 6  2023-01-03 .. 20...  2026-11-17 .. 20...  Kalman 1.9z      0.23   3.30
+--------------------------------------------------------------------------------
+

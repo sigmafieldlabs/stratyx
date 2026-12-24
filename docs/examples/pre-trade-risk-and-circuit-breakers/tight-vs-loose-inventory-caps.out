@@ -1,0 +1,2 @@
+Loose Policy orders= 60 fills=20 maker=100.0% peak_inv= 40 end_inv= +40 pnl=$+41.50
+Tight Policy orders= 60 fills=20 maker=100.0% peak_inv= 15 end_inv= +15 pnl=$+15.56

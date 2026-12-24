@@ -1,0 +1,20 @@
+TWAP: IS 7.66 bps | Std 22.13 bps
+VWAP (U=1.2): IS 7.80 bps | Std 21.47 bps
+Almgren-Chriss (λ=1e-4): IS 14.35 bps | Std 6.27 bps
+Obizhaeva-Wang (ρ=0.15): IS 8.51 bps | Std 20.88 bps
+================================================================================
+STRATYX OPTIMAL EXECUTION — AAPL Buy 50000 Shares — Execution Frontier
+Horizon 30m (10 slices) | Arrival $185.00
+================================================================================
+Parent Notional                                             $9250000 (10 slices)
+Lowest Expected IS                                               7.66 bps (TWAP)
+Lowest Timing Risk                            6.27 bps (Almgren-Chriss (λ=1e-4))
+Schedules Evaluated                                    4 (AC / OW / VWAP / TWAP)
+--------------------------------------------------------------------------------
+[Pre-Trade Cost vs. Timing-Risk Efficient Frontier]
+Algorithm                Expected IS  Timing Std  Slice 1 Load
+TWAP                     7.66 bps     22.13 bps   10.0%
+VWAP (U=1.2)             7.80 bps     21.47 bps   14.1%
+Almgren-Chriss (λ=1e-4)  14.35 bps    6.27 bps    56.8%
+Obizhaeva-Wang (ρ=0.15)  8.51 bps     20.88 bps   22.3%
+--------------------------------------------------------------------------------

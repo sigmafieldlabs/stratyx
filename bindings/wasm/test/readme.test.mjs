@@ -3,12 +3,19 @@ import test from 'node:test';
 
 import {
   ExecMethod,
+  Execution,
+  ExecutionModel,
+  MlModelSpec,
   OrderMandate,
+  Resolution,
   RiskPolicy,
+  Runner,
   Strategy,
   Tca,
   datasets,
   setShowHandler,
+  simulateConcentratedAmm,
+  strategyTemplates,
 } from '../pkg/node.js';
 
 test('Node synchronous auto-init facade, [Symbol.dispose], 80-col blotters, and README workflows execute end-to-end', () => {
@@ -234,5 +241,70 @@ test('Custom event-driven L3 strategies and causal Float64Array multi-asset back
   } finally {
     universe.free();
     feed.free();
+  }
+});
+
+test('Cross-asset datasets, AMM LVR, strategyTemplates, and Runner.backtest parity work in WASM', () => {
+  const perp = datasets.l3CryptoPerpFeed();
+  const fx = datasets.l3FxSpotFeed();
+  const macro = datasets.multiAssetMacroFuturesUniverse();
+  const rv = datasets.ratesCreditRvUniverse();
+  try {
+    assert.equal(perp.symbol(), 'BTCUSDT');
+    assert.equal(fx.symbol(), 'EURUSD');
+    assert.ok(macro.symbols().includes('ES'));
+    assert.ok(rv.symbols().includes('SOFR10Y'));
+  } finally {
+    perp.free();
+    fx.free();
+    macro.free();
+    rv.free();
+  }
+
+  assert.equal(strategyTemplates().length, 16);
+  const amm = simulateConcentratedAmm({
+    initialSpot: 3500.0,
+    feeWholeBps: 5,
+    priceLower: 3200.0,
+    priceUpper: 3800.0,
+    liquidity: 250_000.0,
+    hedgeBandToken0: 0.5,
+    signedSwaps: [12.0, -35_000.0, 18.0],
+  });
+  assert.ok(amm.lp_fees_earned_quote > 0);
+
+  class ScreenedMlScript {
+    initialize(ctx) {
+      ctx.setStartDate(2024, 1, 1);
+      ctx.setEndDate(2025, 12, 31);
+      ctx.setCash(500_000.0);
+      ctx.setExecutionModel(ExecutionModel.crossMargin(5.0).feesBps(-0.5, 2.0).setLatencyUs(40));
+      this.btc = ctx.addCrypto('BTCUSDT', Resolution.Daily, 'generic_feed');
+      this.fast = ctx.ema(this.btc, 8);
+      this.slow = ctx.ema(this.btc, 21);
+      this.ml = ctx.addMlModel(
+        this.btc,
+        MlModelSpec.walkForwardRidgeGbdt(['ofi_zscore', 'vpin_50', 'frac_diff_close']),
+      );
+    }
+
+    onData(ctx, data) {
+      if (!this.slow.isReady) return;
+      const boost = this.ml.isReady && this.ml.predictBps(data) > 0 ? 0.15 : 0.0;
+      if (this.fast.value > this.slow.value) {
+        ctx.setHoldings(this.btc, 0.35 + boost, Execution.AlmgrenChriss);
+      } else {
+        ctx.liquidate(this.btc);
+      }
+    }
+  }
+
+  const run = Runner.backtest(new ScreenedMlScript());
+  try {
+    assert.ok(run.finalEquity() > 0);
+    assert.match(run.toText(), /ScreenedMlScript/);
+    assert.match(run.toHtml(), /<svg/);
+  } finally {
+    run.free();
   }
 });

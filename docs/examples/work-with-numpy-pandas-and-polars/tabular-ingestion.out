@@ -1,0 +1,3 @@
+L3 tabular feed: symbol=AAPL events=3
+PIT tabular universe: symbols=['AAPL', 'MSFT'] periods=5 final=$1018513.64
+Tabular TCA: IS=1.21 bps ($22.40) venues=2

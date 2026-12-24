@@ -38,9 +38,19 @@ async function initEngine(...args) {
 export default initEngine;
 export * from './stratyx.js';
 export {
+  AccountType,
+  Covariance,
   ExecMethod,
+  Execution,
+  ExecutionModel,
+  MlModelSpec,
+  Optimizer,
   OrderMandate,
+  QueueModel,
+  Resolution,
+  RiskLimits,
   RiskPolicy,
+  Runner,
   Strategy,
   Tca,
   calibrateSviSmile,
@@ -48,6 +58,9 @@ export {
   fitHawkes,
   fitJohansen,
   portfolioRiskMetrics,
+  runMftBarsBacktest,
   setShowHandler,
+  simulateConcentratedAmm,
   solveBasketExecution,
+  strategyTemplates,
 } from './shared.js';

@@ -1,0 +1,7 @@
+OMS OCO auto-canceled peer IDs: [ClientOrderId(101)]
+Ledger FIFO    realized=$160.00 unreal=$ 60.00 equity=$100217.00
+Ledger LIFO    realized=$ 60.00 unreal=$160.00 equity=$100217.00
+Ledger AvgCost realized=$110.00 unreal=$110.00 equity=$100217.00
+Pegger tactic=DarkMidpointPeg routed_slices=2
+  venue=2 qty=120 maq=0 eff_ticks=18501.22
+  venue=10 qty=80 maq=20 eff_ticks=18505.70

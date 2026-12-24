@@ -1,0 +1,3 @@
+Equities + PIT: AAPL, AMZN, JPM, MSFT, NVDA | 1043 periods | benchmarks: SPY
+Macro Futures: CL, E6, ES, GC, ZN | 782 periods | benchmarks: none
+Rates & Credit: CDXIG, IGCORP, SOFR10Y, UST10Y, UST2Y | 543 periods | benchmarks: none

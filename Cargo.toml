@@ -8,7 +8,7 @@ members = [
     "tools/codegen",
     "tools/fuzz-checks",
 ]
-exclude = ["fuzz"]
+exclude = ["fuzz", "docs/examples"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,116 @@
+{
+  "groups": [
+    {
+      "title": "Get started",
+      "folder": "get-started",
+      "pages": [
+        "install",
+        "how-stratyx-works",
+        "your-first-l3-replay",
+        "your-first-multi-asset-backtest",
+        "your-first-execution-and-tca"
+      ]
+    },
+    {
+      "title": "Feeds, bars and point-in-time data",
+      "folder": "data-and-feeds",
+      "pages": [
+        "bundled-datasets",
+        "bring-your-own-market-data",
+        "bar-clocks-and-resampling",
+        "point-in-time-universes",
+        "validate-inputs-and-read-errors"
+      ]
+    },
+    {
+      "title": "Order books and queue physics",
+      "folder": "order-books-and-simulation",
+      "pages": [
+        "l3-order-books-and-microprice",
+        "latency-profiles-and-cancel-races",
+        "queue-depletion-and-maker-rebates",
+        "multi-venue-fragmentation"
+      ]
+    },
+    {
+      "title": "Electronic market making",
+      "folder": "market-making",
+      "pages": [
+        "avellaneda-stoikov-and-hysteresis",
+        "glft-and-toxic-flow-skew",
+        "options-smiles-and-american-quoting",
+        "defi-concentrated-liquidity-and-lvr"
+      ]
+    },
+    {
+      "title": "Agency execution and smart order routing",
+      "folder": "execution-and-tca",
+      "pages": [
+        "benchmark-schedules-twap-vwap-pov",
+        "almgren-chriss-and-transient-impact",
+        "basket-execution-with-cross-impact",
+        "perold-implementation-shortfall-tca",
+        "venue-scorecards-and-markouts"
+      ]
+    },
+    {
+      "title": "Signals, econometrics and ML",
+      "folder": "signals-and-ml",
+      "pages": [
+        "microstructure-signals-ofi-and-vpin",
+        "cointegration-johansen-and-kalman",
+        "hawkes-order-flow-and-fractional-diff",
+        "triple-barrier-and-purged-walk-forward-ml"
+      ]
+    },
+    {
+      "title": "Alpha backtesting and overfitting controls",
+      "folder": "alpha-and-validation",
+      "pages": [
+        "backtest-multi-asset-strategies",
+        "author-custom-strategies",
+        "unified-strategy-scripting",
+        "compare-strategies-honestly",
+        "walk-forward-and-holdout-validation"
+      ]
+    },
+    {
+      "title": "Risk, sizing and ecosystem bridges",
+      "folder": "risk-and-sizing",
+      "pages": [
+        "tail-risk-and-drawdown-analytics",
+        "pre-trade-risk-and-circuit-breakers",
+        "compose-with-finalytics-and-tenorquant"
+      ]
+    },
+    {
+      "title": "Reports, dataframes and browsers",
+      "folder": "reports-and-interop",
+      "pages": [
+        "tearsheets-and-blotters",
+        "work-with-numpy-pandas-and-polars",
+        "run-off-main-thread",
+        "schemas-and-serialization"
+      ]
+    },
+    {
+      "title": "Live trading and beneath the front door",
+      "folder": "live-and-rust-engine",
+      "pages": [
+        "beneath-the-front-door",
+        "binary-wire-protocols-and-journals",
+        "live-sessions-and-fix-gateways",
+        "write-a-custom-venue-adapter"
+      ]
+    },
+    {
+      "title": "Reference",
+      "folder": "reference",
+      "pages": [
+        "api-reference",
+        "methods-and-validation",
+        "releases-and-migration"
+      ]
+    }
+  ]
+}

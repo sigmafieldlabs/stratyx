@@ -21,32 +21,36 @@ use stratyx::{
     oms::OrderType,
     render_tearsheet_from_json,
     signals::{fit_hawkes_mle, fit_johansen_cointegration},
-    sim::ValidationSplitMode,
+    sim::{MftSimulationConfig, MultiAssetEventSimulator, ValidationSplitMode},
+    simulate_concentrated_amm as core_simulate_concentrated_amm,
     strategy::{
         OrderCommand, Strategy as EngineStrategy, StrategyContext, SviSmileSurface,
-        VolSurfaceSource, american_baw_price,
+        VolSurfaceSource, american_baw_price, canonical_strategy_templates,
     },
     version as core_version,
 };
 use wasm_bindgen::prelude::*;
 
-fn set_prop(target: &Object, key: &str, val: &JsValue) {
+mod script_wasm;
+pub use script_wasm::{WasmScriptBacktestRun, run_strategy_script};
+
+pub(crate) fn set_prop(target: &Object, key: &str, val: &JsValue) {
     let _ = Reflect::set(target, &JsValue::from_str(key), val);
 }
 
-fn get_str_prop(obj: &JsValue, key: &str) -> Option<String> {
+pub(crate) fn get_str_prop(obj: &JsValue, key: &str) -> Option<String> {
     Reflect::get(obj, &JsValue::from_str(key))
         .ok()
         .and_then(|v| v.as_string())
 }
 
-fn get_f64_prop(obj: &JsValue, key: &str) -> Option<f64> {
+pub(crate) fn get_f64_prop(obj: &JsValue, key: &str) -> Option<f64> {
     Reflect::get(obj, &JsValue::from_str(key))
         .ok()
         .and_then(|v| v.as_f64())
 }
 
-fn get_bool_prop(obj: &JsValue, key: &str) -> bool {
+pub(crate) fn get_bool_prop(obj: &JsValue, key: &str) -> bool {
     Reflect::get(obj, &JsValue::from_str(key))
         .ok()
         .and_then(|v| v.as_bool())
@@ -264,7 +268,7 @@ fn validation_js_error(report: &ValidationReport) -> JsValue {
     err.into()
 }
 
-fn to_wasm_err(error: StrxError) -> JsValue {
+pub(crate) fn to_wasm_err(error: StrxError) -> JsValue {
     match error {
         StrxError::Validation(report) => validation_js_error(&report),
         other => JsSysError::new(&other.to_string()).into(),
@@ -275,7 +279,7 @@ fn parse_wasm_json<T: serde::de::DeserializeOwned>(field: &str, raw: &str) -> Re
     serde_json::from_str(raw).map_err(|e| to_wasm_err(StrxError::invalid(field, e.to_string())))
 }
 
-fn serialize_wasm_json<T: serde::Serialize>(val: &T) -> Result<String, JsValue> {
+pub(crate) fn serialize_wasm_json<T: serde::Serialize>(val: &T) -> Result<String, JsValue> {
     serde_json::to_string(val)
         .map_err(|e| to_wasm_err(StrxError::invalid("json_serialize", e.to_string())))
 }
@@ -291,7 +295,7 @@ pub struct WasmReport {
 }
 
 impl WasmReport {
-    fn from_core(rep: &Report) -> Result<Self, JsValue> {
+    pub(crate) fn from_core(rep: &Report) -> Result<Self, JsValue> {
         Ok(Self {
             title_str: rep.title.clone(),
             subtitle_str: rep.meta.clone(),
@@ -663,6 +667,30 @@ impl WasmFeed {
     #[wasm_bindgen(js_name = datasetL3Equity)]
     pub fn dataset_l3_equity() -> Result<Self, JsValue> {
         datasets::l3_equity_feed()
+            .map(|inner| Self { inner })
+            .map_err(to_wasm_err)
+    }
+
+    /// Loads the compiled-in 24/7 `BTCUSDT` perpetual futures L3 MBO feed dataset.
+    ///
+    /// # Errors
+    ///
+    /// Propagates dataset initialization errors.
+    #[wasm_bindgen(js_name = datasetL3CryptoPerp)]
+    pub fn dataset_l3_crypto_perp() -> Result<Self, JsValue> {
+        datasets::l3_crypto_perp_feed()
+            .map(|inner| Self { inner })
+            .map_err(to_wasm_err)
+    }
+
+    /// Loads the compiled-in `EURUSD` institutional FX ECN L3 MBO feed dataset.
+    ///
+    /// # Errors
+    ///
+    /// Propagates dataset initialization errors.
+    #[wasm_bindgen(js_name = datasetL3FxSpot)]
+    pub fn dataset_l3_fx_spot() -> Result<Self, JsValue> {
+        datasets::l3_fx_spot_feed()
             .map(|inner| Self { inner })
             .map_err(to_wasm_err)
     }
@@ -1053,6 +1081,30 @@ impl WasmUniverse {
     #[wasm_bindgen(js_name = datasetMultiAsset)]
     pub fn dataset_multi_asset() -> Result<Self, JsValue> {
         datasets::multi_asset_universe()
+            .map(|inner| Self { inner })
+            .map_err(to_wasm_err)
+    }
+
+    /// Loads the compiled-in 5-product Macro CTA Futures universe (`ES`, `ZN`, `E6`, `GC`, `CL`).
+    ///
+    /// # Errors
+    ///
+    /// Propagates dataset initialization errors.
+    #[wasm_bindgen(js_name = datasetMacroFutures)]
+    pub fn dataset_macro_futures() -> Result<Self, JsValue> {
+        datasets::multi_asset_macro_futures_universe()
+            .map(|inner| Self { inner })
+            .map_err(to_wasm_err)
+    }
+
+    /// Loads the compiled-in Rates & Corporate Credit Relative-Value universe.
+    ///
+    /// # Errors
+    ///
+    /// Propagates dataset initialization errors.
+    #[wasm_bindgen(js_name = datasetRatesCreditRv)]
+    pub fn dataset_rates_credit_rv() -> Result<Self, JsValue> {
+        datasets::rates_credit_rv_universe()
             .map(|inner| Self { inner })
             .map_err(to_wasm_err)
     }
@@ -1548,4 +1600,251 @@ pub fn render_tearsheet(summary_json: &str) -> Result<WasmReport, JsValue> {
         html_body,
         json_body: summary_json.to_owned(),
     })
+}
+
+/// Returns all 16 canonical multi-asset strategy template descriptors as JSON.
+///
+/// # Errors
+///
+/// Throws if JSON serialization fails.
+#[wasm_bindgen(js_name = listStrategyTemplatesJson)]
+pub fn list_strategy_templates_json() -> Result<String, JsValue> {
+    let tpls = canonical_strategy_templates();
+    serialize_wasm_json(&tpls)
+}
+
+/// Simulates a `Uniswap v3` concentrated-liquidity LP range with CEX perpetual delta-hedging and pathwise `LVR`.
+///
+/// # Errors
+///
+/// Throws `ValidationError` if prices, fee tier, liquidity, or swaps are invalid.
+#[wasm_bindgen(js_name = simulateConcentratedAmmJson)]
+pub fn simulate_concentrated_amm_json(
+    initial_spot: f64,
+    fee_whole_bps: i32,
+    price_lower: f64,
+    price_upper: f64,
+    liquidity: f64,
+    hedge_band_token0: f64,
+    signed_swaps: &[f64],
+) -> Result<String, JsValue> {
+    let sim = core_simulate_concentrated_amm(
+        initial_spot,
+        fee_whole_bps,
+        price_lower,
+        price_upper,
+        liquidity,
+        hedge_band_token0,
+        signed_swaps,
+    )
+    .map_err(to_wasm_err)?;
+    serialize_wasm_json(&sim)
+}
+
+struct WasmMftStrategy<'a> {
+    on_bar: &'a JsFunction,
+    price_scale: f64,
+    known_symbols: Vec<SymbolId>,
+    callback_err: Option<JsValue>,
+}
+
+impl EngineStrategy for WasmMftStrategy<'_> {
+    fn on_bar<C: StrategyContext>(&mut self, ctx: &mut C, bar: &stratyx::data::Bar) {
+        if self.callback_err.is_some() {
+            return;
+        }
+        let ps = self.price_scale.max(1e-9);
+        let pos_obj = Object::new();
+        for &s in &self.known_symbols {
+            set_prop(
+                &pos_obj,
+                &s.to_string(),
+                &JsValue::from_f64(ctx.position_lots(s).0 as f64),
+            );
+        }
+        let bar_obj = Object::new();
+        set_prop(
+            &bar_obj,
+            "symbol",
+            &JsValue::from_str(&bar.symbol.to_string()),
+        );
+        set_prop(&bar_obj, "openNs", &JsValue::from_f64(bar.open_ns.0 as f64));
+        set_prop(
+            &bar_obj,
+            "closeNs",
+            &JsValue::from_f64(bar.close_ns.0 as f64),
+        );
+        set_prop(
+            &bar_obj,
+            "open",
+            &JsValue::from_f64((bar.open.0 as f64) / ps),
+        );
+        set_prop(
+            &bar_obj,
+            "high",
+            &JsValue::from_f64((bar.high.0 as f64) / ps),
+        );
+        set_prop(&bar_obj, "low", &JsValue::from_f64((bar.low.0 as f64) / ps));
+        set_prop(
+            &bar_obj,
+            "close",
+            &JsValue::from_f64((bar.close.0 as f64) / ps),
+        );
+        set_prop(&bar_obj, "volume", &JsValue::from_f64(bar.volume.0 as f64));
+
+        let state = Object::new();
+        set_prop(&state, "nowNs", &JsValue::from_f64(ctx.now_ns().0 as f64));
+        set_prop(
+            &state,
+            "cashBalance",
+            &JsValue::from_f64(ctx.cash_balance()),
+        );
+        set_prop(&state, "positions", &pos_obj);
+
+        let res = self.on_bar.call2(&JsValue::NULL, &state, &bar_obj);
+        let cmds_val = match res {
+            Ok(v) => v,
+            Err(e) => {
+                self.callback_err = Some(e);
+                return;
+            }
+        };
+        if !Array::is_array(&cmds_val) {
+            return;
+        }
+        for item in Array::from(&cmds_val).iter() {
+            let Some(kind) = get_str_prop(&item, "kind") else {
+                continue;
+            };
+            match kind.as_str() {
+                "market" => {
+                    let Some(sym_s) = get_str_prop(&item, "symbol") else {
+                        continue;
+                    };
+                    let Ok(sym) = SymbolId::new(&sym_s) else {
+                        continue;
+                    };
+                    let side = if get_str_prop(&item, "side").as_deref() == Some("Sell") {
+                        Side::Sell
+                    } else {
+                        Side::Buy
+                    };
+                    let qty = get_f64_prop(&item, "qty").unwrap_or(0.0) as i64;
+                    if qty > 0 {
+                        ctx.submit_command(OrderCommand::Submit {
+                            venue: VenueId(1),
+                            symbol: sym,
+                            side,
+                            order_type: OrderType::Market,
+                            qty: LotQty(qty),
+                            tif: TimeInForce::Ioc,
+                            flags: OrderFlags::default(),
+                        });
+                    }
+                }
+                "limit" => {
+                    let Some(sym_s) = get_str_prop(&item, "symbol") else {
+                        continue;
+                    };
+                    let Ok(sym) = SymbolId::new(&sym_s) else {
+                        continue;
+                    };
+                    let side = if get_str_prop(&item, "side").as_deref() == Some("Sell") {
+                        Side::Sell
+                    } else {
+                        Side::Buy
+                    };
+                    let px = get_f64_prop(&item, "price").unwrap_or(0.0);
+                    let qty = get_f64_prop(&item, "qty").unwrap_or(0.0) as i64;
+                    if qty > 0 && px.is_finite() && px > 0.0 {
+                        let ticks = ((px * self.price_scale).round() as i64).max(1);
+                        ctx.submit_command(OrderCommand::Submit {
+                            venue: VenueId(1),
+                            symbol: sym,
+                            side,
+                            order_type: OrderType::Limit {
+                                limit_price: PriceTicks(ticks),
+                            },
+                            qty: LotQty(qty),
+                            tif: TimeInForce::Gtc,
+                            flags: OrderFlags::default(),
+                        });
+                    }
+                }
+                "bracket" => {
+                    let Some(sym_s) = get_str_prop(&item, "symbol") else {
+                        continue;
+                    };
+                    let Ok(sym) = SymbolId::new(&sym_s) else {
+                        continue;
+                    };
+                    let side = if get_str_prop(&item, "side").as_deref() == Some("Sell") {
+                        Side::Sell
+                    } else {
+                        Side::Buy
+                    };
+                    let tp = get_f64_prop(&item, "takeProfit").unwrap_or(0.0);
+                    let sl = get_f64_prop(&item, "stopLoss").unwrap_or(0.0);
+                    let qty = get_f64_prop(&item, "qty").unwrap_or(0.0) as i64;
+                    if qty > 0 && tp > 0.0 && sl > 0.0 {
+                        ctx.submit_command(OrderCommand::SubmitBracket {
+                            venue: VenueId(1),
+                            symbol: sym,
+                            entry_side: side,
+                            entry_limit_price: None,
+                            take_profit_price: PriceTicks(
+                                ((tp * self.price_scale).round() as i64).max(1),
+                            ),
+                            stop_loss_price: PriceTicks(
+                                ((sl * self.price_scale).round() as i64).max(1),
+                            ),
+                            qty: LotQty(qty),
+                        });
+                    }
+                }
+                "cancelAll" => {
+                    let sym = get_str_prop(&item, "symbol").and_then(|s| SymbolId::new(&s).ok());
+                    ctx.submit_command(OrderCommand::CancelAll { symbol: sym });
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Runs an intraday multi-asset `MFT` event-driven strategy (`onBar` + `submitBracket`) in WebAssembly.
+///
+/// # Errors
+///
+/// Throws `ValidationError` or propagates JavaScript callback exceptions.
+#[wasm_bindgen(js_name = runMftBarsBacktestJson)]
+pub fn run_mft_bars_backtest_json(
+    bars_csv: &str,
+    on_bar: &JsFunction,
+    initial_cash: f64,
+    price_scale: f64,
+) -> Result<String, JsValue> {
+    let bars = stratyx::data::parse_bars_csv(bars_csv, price_scale).map_err(to_wasm_err)?;
+    let mut syms = Vec::new();
+    for b in &bars {
+        if !syms.contains(&b.symbol) {
+            syms.push(b.symbol);
+        }
+    }
+    let cfg = MftSimulationConfig {
+        initial_cash,
+        ..MftSimulationConfig::default()
+    };
+    let sim = MultiAssetEventSimulator::new(cfg, 2).map_err(to_wasm_err)?;
+    let mut strat = WasmMftStrategy {
+        on_bar,
+        price_scale,
+        known_symbols: syms,
+        callback_err: None,
+    };
+    let out = sim.run(&mut strat, &bars, &[], &[]).map_err(to_wasm_err)?;
+    if let Some(err) = strat.callback_err {
+        return Err(err);
+    }
+    serialize_wasm_json(&out)
 }

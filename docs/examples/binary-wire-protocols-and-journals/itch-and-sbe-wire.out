@@ -1,0 +1,3 @@
+ITCH MoldUDP64 seq=42 best_bid_ticks=18500
+CME SBE template=46 level=1 size=45 es_ticks=23261
+FIX 4.2 35=D bytes=157 tags=17 tag44_ticks=18504

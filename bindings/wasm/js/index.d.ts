@@ -151,6 +151,8 @@ export declare class Feed {
   static fromDbnBytes(symbol: string, rawBytes: Uint8Array, tick1e9: number): Feed;
   static fromFramedDbn(fallbackSymbol: string, rawBytes: Uint8Array, tick1e9: number): Feed;
   static datasetL3Equity(): Feed;
+  static datasetL3CryptoPerp(): Feed;
+  static datasetL3FxSpot(): Feed;
   symbol(): string;
   eventCount(): number;
   resample(barSpec: Record<string, unknown> | string): Array<Record<string, unknown>>;
@@ -233,6 +235,8 @@ export declare class Universe {
     benchmarkBarsCsv?: string,
   ): Universe;
   static datasetMultiAsset(): Universe;
+  static datasetMacroFutures(): Universe;
+  static datasetRatesCreditRv(): Universe;
   symbols(): string[];
   symbolsJson(): string;
   benchmarkNames(): string[];
@@ -287,6 +291,24 @@ export declare class TcaRun {
   [Symbol.dispose](): void;
 }
 
+export declare class ScriptBacktestRun {
+  private constructor();
+  finalEquity(): number;
+  totalReturnPct(): number;
+  sharpeRatio(): number;
+  maxDrawdownPct(): number;
+  equityCurveArray(): Float64Array;
+  resultsJson(): string;
+  report(): Report;
+  text(): string;
+  toText(): string;
+  toString(): string;
+  toHtml(): string;
+  show(element?: unknown): boolean | string;
+  free(): void;
+  [Symbol.dispose](): void;
+}
+
 export declare const datasets: {
   file(
     name:
@@ -297,7 +319,11 @@ export declare const datasets: {
       | string,
   ): string;
   l3EquityFeed(): Feed;
+  l3CryptoPerpFeed(): Feed;
+  l3FxSpotFeed(): Feed;
   multiAssetUniverse(): Universe;
+  multiAssetMacroFuturesUniverse(): Universe;
+  ratesCreditRvUniverse(): Universe;
   executionMandate(): OrderMandateSpec;
   sampleFillsTca(): TcaRun;
 };
@@ -373,6 +399,130 @@ export declare function portfolioRiskMetrics(
   periodsPerYear?: number,
   riskFreePerPeriod?: number,
 ): Record<string, unknown>;
+export declare function strategyTemplates(): Array<Record<string, unknown>>;
+export declare function simulateConcentratedAmm(options: {
+  initialSpot?: number;
+  feeWholeBps?: number;
+  priceLower?: number;
+  priceUpper?: number;
+  liquidity?: number;
+  hedgeBandToken0?: number;
+  signedSwaps: Float64Array | number[];
+}): Record<string, unknown>;
+export declare function runMftBarsBacktest(
+  barsCsv: string,
+  handler:
+    | ((ctx: Record<string, unknown>, bar: Record<string, unknown>) => void)
+    | { onBar(ctx: Record<string, unknown>, bar: Record<string, unknown>): void },
+  options?: { initialCash?: number; priceScale?: number },
+): Record<string, unknown>;
+
+export interface SymbolHandle {
+  readonly idx: number;
+  readonly symbol: string;
+}
+
+export declare const Resolution: {
+  readonly TickL3: { readonly kind: string; readonly param: number };
+  readonly Second: { readonly kind: string; readonly param: number };
+  readonly Minute: { readonly kind: string; readonly param: number };
+  readonly Hour: { readonly kind: string; readonly param: number };
+  readonly Daily: { readonly kind: string; readonly param: number };
+  readonly Monthly: { readonly kind: string; readonly param: number };
+  Tick(tradesPerBar: number): { readonly kind: string; readonly param: number };
+  Volume(lotsPerBar: number): { readonly kind: string; readonly param: number };
+  Dollar(notionalPerBar: number): { readonly kind: string; readonly param: number };
+  DollarImbalance(thresholdUsd: number): { readonly kind: string; readonly param: number };
+  VolumeImbalance(thresholdLots: number): { readonly kind: string; readonly param: number };
+};
+
+export declare const QueueModel: {
+  readonly ExactL3Fifo: 'ExactL3Fifo';
+  readonly PowerLawFifo: 'PowerLawFifo';
+  readonly ProRata: 'ProRata';
+  readonly PessimisticTail: 'PessimisticTail';
+};
+
+export declare const AccountType: {
+  readonly Cash: { readonly kind: string; readonly maxLeverage: number };
+  readonly PortfolioMargin: { readonly kind: string; readonly maxLeverage: number };
+  CrossMargin(maxLeverage?: number): { readonly kind: string; readonly maxLeverage: number };
+};
+
+export declare class ExecutionModel {
+  constructor(
+    account?: { readonly kind: string; readonly maxLeverage: number },
+    makerBps?: number,
+    takerBps?: number,
+    latencyUs?: number,
+    queueModel?: string,
+  );
+  static cash(): ExecutionModel;
+  static crossMargin(maxLeverage?: number): ExecutionModel;
+  static portfolioMargin(): ExecutionModel;
+  feesBps(makerBps: number, takerBps: number): ExecutionModel;
+  setLatencyUs(latencyUs: number): ExecutionModel;
+  setQueueModel(queueModel: string): ExecutionModel;
+}
+
+export declare class RiskLimits {
+  constructor(options?: {
+    maxPositionPct?: number;
+    maxOrderLots?: number;
+    maxPositionLots?: number;
+    maxDrawdownPct?: number;
+    priceCollarBps?: number;
+  });
+}
+
+export declare const Execution: {
+  readonly Market: 'Market';
+  readonly PostOnlyPeg: 'PostOnlyPeg';
+  readonly Twap: 'Twap';
+  readonly Vwap: 'Vwap';
+  readonly AlmgrenChriss: 'AlmgrenChriss';
+  readonly ObizhaevaWang: 'ObizhaevaWang';
+};
+
+export declare const Optimizer: {
+  readonly EqualWeight: 'EqualWeight';
+  readonly InverseVol: 'InverseVol';
+  readonly RiskParity: 'RiskParity';
+  readonly MinVariance: 'MinVariance';
+  readonly MaxSharpe: 'MaxSharpe';
+  readonly Hrp: 'Hrp';
+};
+
+export declare const Covariance: {
+  readonly Sample: 'Sample';
+  readonly Ewma: 'Ewma';
+  readonly LedoitWolf: 'LedoitWolf';
+  readonly Denoised: 'Denoised';
+};
+
+export declare const MlModelSpec: {
+  walkForwardRidgeGbdt(
+    features: readonly string[],
+    options?: {
+      targetHorizonBars?: number;
+      trainWindowBars?: number;
+      retrainEveryBars?: number;
+      purgeEmbargoBars?: number;
+    },
+  ): Record<string, unknown>;
+};
+
+export declare const Runner: {
+  backtest(
+    strategy: {
+      initialize(ctx: Record<string, any>): void;
+      onData?(ctx: Record<string, any>, data: Record<string, any>): void;
+      on_data?(ctx: Record<string, any>, data: Record<string, any>): void;
+      onEndOfAlgorithm?(ctx: Record<string, any>): void;
+    },
+    options?: { name?: string },
+  ): ScriptBacktestRun;
+};
 
 export {
   almgrenChrissSchedule,

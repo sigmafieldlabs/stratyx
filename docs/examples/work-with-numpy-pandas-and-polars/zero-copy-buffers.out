@@ -1,0 +1,3 @@
+PEP-3118 returns: format=d itemsize=8B len=5215 bytes=41720
+Day-0 closes (AAPL, AMZN, JPM, MSFT, NVDA): [132.0, 86.0, 135.0, 240.0, 45.0]
+Backtest equity=2283764.51 sharpe=1.44 | AC slices=[50000.0, 38808.0, 28422.0, 18626.0, 9217.0, 0.0]

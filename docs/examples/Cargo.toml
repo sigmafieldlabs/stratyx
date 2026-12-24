@@ -1,0 +1,354 @@
+# The guides' Rust examples, one program each, run by scripts/guides.py: docs/guides/README.md
+# describes them. Not published.
+[package]
+name = "stratyx-guides"
+description = "The runnable examples of the Stratyx documentation guides."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+autoexamples = false
+
+[dependencies]
+stratyx = { path = "../../crates/stratyx", features = ["io", "live"] }
+serde_json = "1.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+# The examples, written by scripts/guides.py --record.
+
+[[example]]
+name = "almgren-chriss-and-transient-impact--risk-aversion-sweep"
+path = "almgren-chriss-and-transient-impact/risk-aversion-sweep.rs"
+
+[[example]]
+name = "almgren-chriss-and-transient-impact--transient-resilience-vs-ac"
+path = "almgren-chriss-and-transient-impact/transient-resilience-vs-ac.rs"
+
+[[example]]
+name = "author-custom-strategies--custom-causal-pit-alpha"
+path = "author-custom-strategies/custom-causal-pit-alpha.rs"
+
+[[example]]
+name = "author-custom-strategies--custom-l3-sniper"
+path = "author-custom-strategies/custom-l3-sniper.rs"
+
+[[example]]
+name = "author-custom-strategies--intraday-mft-brackets"
+path = "author-custom-strategies/intraday-mft-brackets.rs"
+
+[[example]]
+name = "avellaneda-stoikov-and-hysteresis--inventory-risk-aversion"
+path = "avellaneda-stoikov-and-hysteresis/inventory-risk-aversion.rs"
+
+[[example]]
+name = "avellaneda-stoikov-and-hysteresis--quote-hysteresis"
+path = "avellaneda-stoikov-and-hysteresis/quote-hysteresis.rs"
+
+[[example]]
+name = "backtest-multi-asset-strategies--macro-cta-futures"
+path = "backtest-multi-asset-strategies/macro-cta-futures.rs"
+
+[[example]]
+name = "backtest-multi-asset-strategies--rates-credit-rv-basket"
+path = "backtest-multi-asset-strategies/rates-credit-rv-basket.rs"
+
+[[example]]
+name = "bar-clocks-and-resampling--activity-clocks"
+path = "bar-clocks-and-resampling/activity-clocks.rs"
+
+[[example]]
+name = "bar-clocks-and-resampling--imbalance-and-run-clocks"
+path = "bar-clocks-and-resampling/imbalance-and-run-clocks.rs"
+
+[[example]]
+name = "basket-execution-with-cross-impact--coupled-basket-liquidation"
+path = "basket-execution-with-cross-impact/coupled-basket-liquidation.rs"
+
+[[example]]
+name = "basket-execution-with-cross-impact--hedged-pair-unwind"
+path = "basket-execution-with-cross-impact/hedged-pair-unwind.rs"
+
+[[example]]
+name = "benchmark-schedules-twap-vwap-pov--pov-participation-cap"
+path = "benchmark-schedules-twap-vwap-pov/pov-participation-cap.rs"
+
+[[example]]
+name = "benchmark-schedules-twap-vwap-pov--twap-vs-vwap"
+path = "benchmark-schedules-twap-vwap-pov/twap-vs-vwap.rs"
+
+[[example]]
+name = "beneath-the-front-door--oms-ledger-and-sor"
+path = "beneath-the-front-door/oms-ledger-and-sor.rs"
+
+[[example]]
+name = "beneath-the-front-door--slab-book-and-matching"
+path = "beneath-the-front-door/slab-book-and-matching.rs"
+
+[[example]]
+name = "binary-wire-protocols-and-journals--itch-and-sbe-wire"
+path = "binary-wire-protocols-and-journals/itch-and-sbe-wire.rs"
+
+[[example]]
+name = "binary-wire-protocols-and-journals--strx-crc32c-journal"
+path = "binary-wire-protocols-and-journals/strx-crc32c-journal.rs"
+
+[[example]]
+name = "bring-your-own-market-data--custom-l3-csv"
+path = "bring-your-own-market-data/custom-l3-csv.rs"
+
+[[example]]
+name = "bring-your-own-market-data--custom-universe-csv"
+path = "bring-your-own-market-data/custom-universe-csv.rs"
+
+[[example]]
+name = "bundled-datasets--l3-feeds-tour"
+path = "bundled-datasets/l3-feeds-tour.rs"
+
+[[example]]
+name = "bundled-datasets--multi-asset-universes-tour"
+path = "bundled-datasets/multi-asset-universes-tour.rs"
+
+[[example]]
+name = "cointegration-johansen-and-kalman--johansen-rates-basis"
+path = "cointegration-johansen-and-kalman/johansen-rates-basis.rs"
+
+[[example]]
+name = "cointegration-johansen-and-kalman--kalman-pairs-backtest"
+path = "cointegration-johansen-and-kalman/kalman-pairs-backtest.rs"
+
+[[example]]
+name = "compare-strategies-honestly--pbo-overfit-audit"
+path = "compare-strategies-honestly/pbo-overfit-audit.rs"
+
+[[example]]
+name = "compare-strategies-honestly--six-trial-dsr-tournament"
+path = "compare-strategies-honestly/six-trial-dsr-tournament.rs"
+
+[[example]]
+name = "compose-with-finalytics-and-tenorquant--external-target-weights"
+path = "compose-with-finalytics-and-tenorquant/external-target-weights.rs"
+
+[[example]]
+name = "compose-with-finalytics-and-tenorquant--template-catalog-audit"
+path = "compose-with-finalytics-and-tenorquant/template-catalog-audit.rs"
+
+[[example]]
+name = "defi-concentrated-liquidity-and-lvr--concentrated-range-swaps"
+path = "defi-concentrated-liquidity-and-lvr/concentrated-range-swaps.rs"
+
+[[example]]
+name = "defi-concentrated-liquidity-and-lvr--narrow-vs-wide-lvr"
+path = "defi-concentrated-liquidity-and-lvr/narrow-vs-wide-lvr.rs"
+
+[[example]]
+name = "glft-and-toxic-flow-skew--fx-imbalance-skew"
+path = "glft-and-toxic-flow-skew/fx-imbalance-skew.rs"
+
+[[example]]
+name = "glft-and-toxic-flow-skew--glft-crypto-perp"
+path = "glft-and-toxic-flow-skew/glft-crypto-perp.rs"
+
+[[example]]
+name = "hawkes-order-flow-and-fractional-diff--frac-diff-ml-signal"
+path = "hawkes-order-flow-and-fractional-diff/frac-diff-ml-signal.rs"
+
+[[example]]
+name = "hawkes-order-flow-and-fractional-diff--hawkes-clustering-mle"
+path = "hawkes-order-flow-and-fractional-diff/hawkes-clustering-mle.rs"
+
+[[example]]
+name = "how-stratyx-works--blotter-and-report"
+path = "how-stratyx-works/blotter-and-report.rs"
+
+[[example]]
+name = "how-stratyx-works--front-doors"
+path = "how-stratyx-works/front-doors.rs"
+
+[[example]]
+name = "install--version"
+path = "install/version.rs"
+
+[[example]]
+name = "l3-order-books-and-microprice--microprice-vs-mid"
+path = "l3-order-books-and-microprice/microprice-vs-mid.rs"
+
+[[example]]
+name = "l3-order-books-and-microprice--post-only-quoting"
+path = "l3-order-books-and-microprice/post-only-quoting.rs"
+
+[[example]]
+name = "latency-profiles-and-cancel-races--passive-quote-refresh"
+path = "latency-profiles-and-cancel-races/passive-quote-refresh.rs"
+
+[[example]]
+name = "latency-profiles-and-cancel-races--sweep-protection"
+path = "latency-profiles-and-cancel-races/sweep-protection.rs"
+
+[[example]]
+name = "live-sessions-and-fix-gateways--fix-gateway-loopback"
+path = "live-sessions-and-fix-gateways/fix-gateway-loopback.rs"
+
+[[example]]
+name = "live-sessions-and-fix-gateways--paper-strategy-session"
+path = "live-sessions-and-fix-gateways/paper-strategy-session.rs"
+
+[[example]]
+name = "microstructure-signals-ofi-and-vpin--ofi-directional-signal"
+path = "microstructure-signals-ofi-and-vpin/ofi-directional-signal.rs"
+
+[[example]]
+name = "microstructure-signals-ofi-and-vpin--vpin-toxicity-brake"
+path = "microstructure-signals-ofi-and-vpin/vpin-toxicity-brake.rs"
+
+[[example]]
+name = "multi-venue-fragmentation--inverted-venue-rebates"
+path = "multi-venue-fragmentation/inverted-venue-rebates.rs"
+
+[[example]]
+name = "multi-venue-fragmentation--lit-vs-dark-routing"
+path = "multi-venue-fragmentation/lit-vs-dark-routing.rs"
+
+[[example]]
+name = "options-smiles-and-american-quoting--american-early-exercise"
+path = "options-smiles-and-american-quoting/american-early-exercise.rs"
+
+[[example]]
+name = "options-smiles-and-american-quoting--svi-smile-calibration"
+path = "options-smiles-and-american-quoting/svi-smile-calibration.rs"
+
+[[example]]
+name = "perold-implementation-shortfall-tca--four-part-shortfall"
+path = "perold-implementation-shortfall-tca/four-part-shortfall.rs"
+
+[[example]]
+name = "perold-implementation-shortfall-tca--unfilled-opportunity-cost"
+path = "perold-implementation-shortfall-tca/unfilled-opportunity-cost.rs"
+
+[[example]]
+name = "point-in-time-universes--filing-lag-causality"
+path = "point-in-time-universes/filing-lag-causality.rs"
+
+[[example]]
+name = "point-in-time-universes--pit-universe-backtest"
+path = "point-in-time-universes/pit-universe-backtest.rs"
+
+[[example]]
+name = "pre-trade-risk-and-circuit-breakers--script-risk-limits"
+path = "pre-trade-risk-and-circuit-breakers/script-risk-limits.rs"
+
+[[example]]
+name = "pre-trade-risk-and-circuit-breakers--tight-vs-loose-inventory-caps"
+path = "pre-trade-risk-and-circuit-breakers/tight-vs-loose-inventory-caps.rs"
+
+[[example]]
+name = "queue-depletion-and-maker-rebates--maker-rebate-economics"
+path = "queue-depletion-and-maker-rebates/maker-rebate-economics.rs"
+
+[[example]]
+name = "queue-depletion-and-maker-rebates--queue-priority-comparison"
+path = "queue-depletion-and-maker-rebates/queue-priority-comparison.rs"
+
+[[example]]
+name = "schemas-and-serialization--audit-results-json"
+path = "schemas-and-serialization/audit-results-json.rs"
+
+[[example]]
+name = "schemas-and-serialization--persist-strategy-and-mandate"
+path = "schemas-and-serialization/persist-strategy-and-mandate.rs"
+
+[[example]]
+name = "tail-risk-and-drawdown-analytics--strategy-risk-comparison"
+path = "tail-risk-and-drawdown-analytics/strategy-risk-comparison.rs"
+
+[[example]]
+name = "tail-risk-and-drawdown-analytics--tail-var-and-cvar"
+path = "tail-risk-and-drawdown-analytics/tail-var-and-cvar.rs"
+
+[[example]]
+name = "tearsheets-and-blotters--capture-tearsheet-html"
+path = "tearsheets-and-blotters/capture-tearsheet-html.rs"
+
+[[example]]
+name = "tearsheets-and-blotters--rehydrate-json-tearsheet"
+path = "tearsheets-and-blotters/rehydrate-json-tearsheet.rs"
+
+[[example]]
+name = "triple-barrier-and-purged-walk-forward-ml--l3-ml-microstructure"
+path = "triple-barrier-and-purged-walk-forward-ml/l3-ml-microstructure.rs"
+
+[[example]]
+name = "triple-barrier-and-purged-walk-forward-ml--purged-walk-forward-ml"
+path = "triple-barrier-and-purged-walk-forward-ml/purged-walk-forward-ml.rs"
+
+[[example]]
+name = "unified-strategy-scripting--multi-indicator-script"
+path = "unified-strategy-scripting/multi-indicator-script.rs"
+
+[[example]]
+name = "unified-strategy-scripting--screened-hrp-universe"
+path = "unified-strategy-scripting/screened-hrp-universe.rs"
+
+[[example]]
+name = "validate-inputs-and-read-errors--invalid-mandate-issues"
+path = "validate-inputs-and-read-errors/invalid-mandate-issues.rs"
+
+[[example]]
+name = "validate-inputs-and-read-errors--malformed-l3-csv"
+path = "validate-inputs-and-read-errors/malformed-l3-csv.rs"
+
+[[example]]
+name = "venue-scorecards-and-markouts--multi-venue-scorecard"
+path = "venue-scorecards-and-markouts/multi-venue-scorecard.rs"
+
+[[example]]
+name = "venue-scorecards-and-markouts--toxic-sweep-diagnosis"
+path = "venue-scorecards-and-markouts/toxic-sweep-diagnosis.rs"
+
+[[example]]
+name = "walk-forward-and-holdout-validation--anchored-vs-holdout"
+path = "walk-forward-and-holdout-validation/anchored-vs-holdout.rs"
+
+[[example]]
+name = "walk-forward-and-holdout-validation--rolling-walk-forward"
+path = "walk-forward-and-holdout-validation/rolling-walk-forward.rs"
+
+[[example]]
+name = "write-a-custom-venue-adapter--custom-gateway-driver"
+path = "write-a-custom-venue-adapter/custom-gateway-driver.rs"
+
+[[example]]
+name = "write-a-custom-venue-adapter--pre-trade-firewall-audit"
+path = "write-a-custom-venue-adapter/pre-trade-firewall-audit.rs"
+
+[[example]]
+name = "your-first-execution-and-tca--execution-frontier"
+path = "your-first-execution-and-tca/execution-frontier.rs"
+
+[[example]]
+name = "your-first-execution-and-tca--post-trade-tca"
+path = "your-first-execution-and-tca/post-trade-tca.rs"
+
+[[example]]
+name = "your-first-l3-replay--passive-maker"
+path = "your-first-l3-replay/passive-maker.rs"
+
+[[example]]
+name = "your-first-l3-replay--risk-guarded-replay"
+path = "your-first-l3-replay/risk-guarded-replay.rs"
+
+[[example]]
+name = "your-first-multi-asset-backtest--pit-earnings-yield"
+path = "your-first-multi-asset-backtest/pit-earnings-yield.rs"
+
+[[example]]
+name = "your-first-multi-asset-backtest--trend-vs-spy"
+path = "your-first-multi-asset-backtest/trend-vs-spy.rs"

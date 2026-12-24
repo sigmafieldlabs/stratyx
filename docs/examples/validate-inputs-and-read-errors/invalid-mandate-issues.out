@@ -1,0 +1,5 @@
+Mandate rejected with 4 issues:
+  mandate.total_qty -> must be finite and > 0
+  mandate.slices -> must be >= 2
+  mandate.arrival_price -> must be finite and > 0
+  mandate.temp_impact_eta -> must be finite and > 0

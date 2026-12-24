@@ -33,11 +33,12 @@ pub use stratyx_live as live;
 // Tier-1 Practitioner Front Door re-exported at the root (`use stratyx::*;` or `use stratyx::prelude::*;`)
 pub use stratyx_api::{
     AvellanedaStoikovBuilder, BacktestBuilder, BacktestMetrics, BacktestRun, BarStepContext,
-    BasketExecutionRun, BenchmarkSpec, CustomReplayBuilder, ExecMethod, ExecutionComparison, Feed,
-    GlftBuilder, KalmanPairsBuilder, MethodTrajectoryResult, OrderMandate, OrderMandateBuilder,
-    ReplayBuilder, ReplayMetrics, ReplayRun, Report, ReportTheme, RiskPolicy, RiskPolicyBuilder,
-    Show, ShowHandler, StrategyComparison, StrategySpec, Tca, TcaRun, TrendCarryBuilder, Universe,
-    UniverseBuilder, WalkForwardRun, datasets, dispatch_show_html, script, set_show_handler,
+    BasketExecutionRun, BenchmarkSpec, ConcentratedAmmSimulation, CustomReplayBuilder, ExecMethod,
+    ExecutionComparison, Feed, GlftBuilder, KalmanPairsBuilder, MethodTrajectoryResult,
+    OrderMandate, OrderMandateBuilder, ReplayBuilder, ReplayMetrics, ReplayRun, Report,
+    ReportTheme, RiskPolicy, RiskPolicyBuilder, Show, ShowHandler, StrategyComparison,
+    StrategySpec, Tca, TcaRun, TrendCarryBuilder, Universe, UniverseBuilder, WalkForwardRun,
+    datasets, dispatch_show_html, script, set_show_handler, simulate_concentrated_amm,
 };
 pub use stratyx_core::{Error, Result, ValidationIssue, ValidationReport};
 pub use stratyx_reports::TearsheetSummary;
@@ -50,9 +51,10 @@ pub mod prelude {
         probabilistic_sharpe_ratio, spearman_rank_ic,
     };
     pub use crate::api::{
-        BacktestRun, BarStepContext, BenchmarkSpec, CustomReplayBuilder, ExecMethod,
-        ExecutionComparison, Feed, OrderMandate, ReplayRun, Report, ReportTheme, RiskPolicy, Show,
-        StrategyComparison, StrategySpec, Tca, TcaRun, Universe, datasets, set_show_handler,
+        BacktestRun, BarStepContext, BenchmarkSpec, ConcentratedAmmSimulation, CustomReplayBuilder,
+        ExecMethod, ExecutionComparison, Feed, OrderMandate, ReplayRun, Report, ReportTheme,
+        RiskPolicy, Show, StrategyComparison, StrategySpec, Tca, TcaRun, Universe, datasets,
+        set_show_handler, simulate_concentrated_amm,
     };
     pub use crate::book::{
         AmmSwapOutcome, AuctionOrder, BookEvent, BookLevel, CallAuctionResult, ConcentratedAmmPool,

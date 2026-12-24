@@ -1,0 +1,32 @@
+================================================================================
+STRATYX ALPHA & OVERFITTING AUDIT — Multi-Strategy Tournament (5 Assets, 6 Tr...
+2023-01-03 to 2027-01-01 (1043 bars) | Sqrt-Impact + Linear Costs
+CSCV Overfit (PBO): 72.6% | Top Deflated SR: 27.8% | Trials Audited: 6 Strate...
+================================================================================
+Top Net Sharpe                                                0.25 (Kalman 2.1z)
+Top Deflated SR (DSR)                                  27.8% (6 Trials Adjusted)
+CSCV Overfit (PBO)                              72.6% (252 Symmetric Partitions)
+Top CAGR                                           +0.95% (5 Assets · 1043 Bars)
+================================================================================
+§ Multiple-Testing & Risk-Adjusted Scorecard
+--------------------------------------------------------------------------------
+[Multiple-Testing, Tail-Risk & Performance Scorecard]
+Str...  CAGR    Ann...  Sharpe  PSR    DSR    Sor...  Ca...  Ma...  99...  An...
+TSM...  -0.33%  0.62%   -0.53   14.0%  1.5%   -0.75   -0.11  −2...  0.14%  2.9x
+TSM...  -0.77%  1.06%   -0.73   7.2%   0.6%   -1.03   -0.14  −5...  0.23%  2.9x
+TSM...  +0.32%  1.69%   0.20    65.7%  24.8%  0.30    0.08   −4...  0.33%  2.9x
+Kal...  -1.84%  5.89%   -0.29   28.1%  4.9%   -0.41   -0.22  −8...  1.76%  27.4x
+Kal...  +0.95%  4.22%   0.25    69.3%  27.8%  0.39    0.22   −4...  1.35%  11.9x
+PIT...  +0.54%  10.03%  0.10    58.4%  19.2%  0.15    0.04   −1...  1.89%  0.2x
+================================================================================
+§ Comparative Growth & Underwater Drawdowns
+================================================================================
+§ Risk-Return Frontier & CSCV Overfitting Logit Distribution
+--------------------------------------------------------------------------------
+
+TSMOM 5d    | sr=-0.53 | psr= 14.0% | dsr=  1.5%
+TSMOM 15d   | sr=-0.73 | psr=  7.2% | dsr=  0.6%
+TSMOM 40d   | sr= 0.20 | psr= 65.7% | dsr= 24.8%
+Kalman 1.6z | sr=-0.29 | psr= 28.1% | dsr=  4.9%
+Kalman 2.1z | sr= 0.25 | psr= 69.3% | dsr= 27.8%
+PIT EPS L/S | sr= 0.10 | psr= 58.4% | dsr= 19.2%

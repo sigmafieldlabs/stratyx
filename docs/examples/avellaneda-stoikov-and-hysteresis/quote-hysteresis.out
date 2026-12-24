@@ -1,0 +1,3 @@
+hysteresis=1t -> Orders: 68 | Fills: 23 | End inv: 25 lots | PnL: $29.46
+hysteresis=2t -> Orders: 49 | Fills: 23 | End inv: 25 lots | PnL: $28.71
+hysteresis=4t -> Orders: 48 | Fills: 23 | End inv: 25 lots | PnL: $28.71

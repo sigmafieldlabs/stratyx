@@ -42,6 +42,135 @@ pub use universe::{
     StrategyComparison, Universe, UniverseBuilder, WalkForwardRun,
 };
 
+/// Pathwise simulation summary for a `Uniswap v3` concentrated-liquidity LP position with
+/// Loss-Versus-Rebalancing (`LVR`) and CEX perpetual delta-hedging.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ConcentratedAmmSimulation {
+    /// Starting pool marginal spot price.
+    pub initial_spot: f64,
+    /// Ending pool marginal spot price after all swaps.
+    pub final_spot: f64,
+    /// Cumulative LP fee revenue earned by the position in quote (`token1`) currency.
+    pub lp_fees_earned_quote: f64,
+    /// Cumulative realized pathwise Loss-Versus-Rebalancing (`LVR`) in quote currency.
+    pub cumulative_lvr_quote: f64,
+    /// Net LP fee revenue minus realized `LVR` (`lp_fees_earned_quote - cumulative_lvr_quote`).
+    pub net_fee_minus_lvr_quote: f64,
+    /// Final LP base-token (`token0`) option-equivalent delta exposure.
+    pub final_lp_delta: f64,
+    /// Cumulative signed CEX perpetual hedge trades executed (`token0` units).
+    pub cumulative_cex_hedge_delta: f64,
+    /// Number of CEX delta-rebalance trades triggered outside `hedge_band_token0`.
+    pub hedge_trade_count: u32,
+    /// Total discrete tick boundaries crossed across the swap path.
+    pub ticks_crossed: u32,
+    /// Whether spot approached the LP range boundary and flagged a range recenter.
+    pub recenter_triggered: bool,
+}
+
+/// Simulates a `Uniswap v3` concentrated-liquidity LP range `[price_lower, price_upper]` with
+/// CEX perpetual delta-hedging and pathwise `LVR` tracking across a sequence of signed swaps
+/// (`> 0` sells `token0` for `token1`; `< 0` sells `token1` for `token0`).
+///
+/// # Errors
+///
+/// Returns [`stratyx_core::Error::Validation`] if prices, fee tier, liquidity, or swaps are invalid.
+pub fn simulate_concentrated_amm(
+    initial_spot: f64,
+    fee_whole_bps: i32,
+    price_lower: f64,
+    price_upper: f64,
+    liquidity: f64,
+    hedge_band_token0: f64,
+    signed_swaps: &[f64],
+) -> stratyx_core::Result<ConcentratedAmmSimulation> {
+    use stratyx_book::{ConcentratedAmmPool, ConcentratedRange, price_to_tick};
+    use stratyx_core::{Bps, Error};
+    use stratyx_strategy::UniswapV3LpHedgeController;
+
+    if signed_swaps.is_empty() {
+        return Err(Error::invalid(
+            "amm_sim.swaps",
+            "signed_swaps must contain at least one swap",
+        ));
+    }
+    let spacing = 10_i32;
+    let fee = Bps::from_whole_bps(fee_whole_bps);
+    let mut pool = ConcentratedAmmPool::new(initial_spot, fee, spacing)?;
+
+    let raw_lo = price_to_tick(price_lower);
+    let raw_hi = price_to_tick(price_upper);
+    let lo_tick = raw_lo.div_euclid(spacing) * spacing;
+    let hi_tick = (raw_hi.div_euclid(spacing) + 1) * spacing;
+    pool.mint_range(lo_tick, hi_tick, liquidity)?;
+
+    // Ambient background liquidity so large swaps crossing outside `[lo_tick, hi_tick]` traverse
+    // the LP boundary cleanly rather than reverting the pool.
+    let bg_lo = (lo_tick - 4_000).div_euclid(spacing) * spacing;
+    let bg_hi = (hi_tick + 4_000).div_euclid(spacing) * spacing;
+    let bg_liq = (liquidity * 0.25).max(1.0);
+    pool.mint_range(bg_lo, bg_hi, bg_liq)?;
+
+    let range = ConcentratedRange::new(price_lower, price_upper, liquidity)?;
+    let mut ctrl = UniswapV3LpHedgeController::new(range, initial_spot, hedge_band_token0, 0.10);
+
+    let mut fees_quote = 0.0_f64;
+    let mut cum_lvr = 0.0_f64;
+    let mut cum_hedge = 0.0_f64;
+    let mut hedge_count = 0_u32;
+    let mut ticks_crossed = 0_u32;
+    let mut recenter = false;
+
+    for (idx, &sw) in signed_swaps.iter().enumerate() {
+        if !sw.is_finite() || sw.abs() <= 1e-12 {
+            return Err(Error::invalid(
+                format!("amm_sim.swaps[{idx}]"),
+                "each swap amount must be finite and non-zero",
+            ));
+        }
+        let pre_spot = pool.spot_price();
+        let in_range = pre_spot >= price_lower && pre_spot <= price_upper;
+        let lp_share = if in_range {
+            liquidity / pool.active_liquidity().max(liquidity)
+        } else {
+            0.0
+        };
+        let out = if sw > 0.0 {
+            let res = pool.swap_exact_in(true, sw)?;
+            fees_quote += res.fee_paid_in * res.post_spot_price * lp_share;
+            res
+        } else {
+            let res = pool.swap_exact_in(false, -sw)?;
+            fees_quote += res.fee_paid_in * lp_share;
+            res
+        };
+        ticks_crossed = ticks_crossed.saturating_add(out.ticks_crossed);
+        let (hedge_delta, should_recenter, lvr) = ctrl.on_spot_tick(out.post_spot_price);
+        cum_lvr = lvr;
+        if hedge_delta.abs() > 1e-12 {
+            cum_hedge += hedge_delta;
+            hedge_count = hedge_count.saturating_add(1);
+        }
+        if should_recenter {
+            recenter = true;
+        }
+    }
+
+    let final_spot = pool.spot_price();
+    Ok(ConcentratedAmmSimulation {
+        initial_spot,
+        final_spot,
+        lp_fees_earned_quote: fees_quote,
+        cumulative_lvr_quote: cum_lvr,
+        net_fee_minus_lvr_quote: fees_quote - cum_lvr,
+        final_lp_delta: range.lp_delta(final_spot),
+        cumulative_cex_hedge_delta: cum_hedge,
+        hedge_trade_count: hedge_count,
+        ticks_crossed,
+        recenter_triggered: recenter,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;

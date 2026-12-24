@@ -1,0 +1,53 @@
+================================================================================
+STRATYX L3 MICROSTRUCTURE REPLAY — AAPL — VpinToxicityMaker L3 Backtest Tears...
+606 L3 MBO Events | ExactL3Fifo | Maker -1.5 bps / Taker +2.5 bps
+Net MTM PnL: +$4.41 | Passive Maker Share: 100% | Spread Capture: +0.58 bps |...
+================================================================================
+Net Total PnL                                     +$4.41 (+2.27 bps of notional)
+Step Sharpe / PF                               12.86 (PF 99.00x · 3 Round-Trips)
+Max Intraday DD                                      −$0.00 (Final Inv -15 lots)
+Execution Fills                                        7 (100% Maker · 105 lots)
+Capture / Markout                                  +0.58 bps (Markout +0.62 bps)
+OTR & Wire Races                                     28.6x OTR (0 CancelRejects)
+================================================================================
+§ Intraday PnL Decomposition & Component Bridge
+================================================================================
+§ Exchange BBO Mid-Price, Inventory Collars & Drawdown
+================================================================================
+§ Round-Trip Trade & Microstructure Queue Scorecard
+--------------------------------------------------------------------------------
+[FIFO Round-Trip Trade & L3 Microstructure Execution Scorecard]
+Metric                      Observed                  Benchmark / Configuration
+-- Decomposed PnL & Round-Trip Trade Performance --
+Net Total MTM PnL           +$4.41                    +2.27 bps of traded not...
+Spread Capture / Invent...  +$1.13 / +$0.38 / +$2.91  Exact Additive Identity
+Closed FIFO Round-Trips...  3 (100.0%)                Streaks: 3W / 0L
+Avg Winning / Avg Losin...  +$0.30 / −$0.00           Payoff 99.00x · Profit ...
+Gross Traded Volume & N...  105 lots                  Notional $19.4K
+-- Queue Position, Wire Latency & Pre-Trade Risk Physics --
+L3 Events Replayed / Or...  606 / 200                 OTR 28.57x · Max Order ...
+Passive Maker Fill Share    100.0% (7 fills)          Maker -1.5 bps / Taker ...
+Instantaneous Capture v...  +0.58 bps / +0.62 bps     Adverse Selection +0.04...
+Mean / Peak / Ending Lo...  8.6 / 15 / -15 lots       SEC 15c3-5 Collar ±2500...
+Asymmetric Wire Latency...  0 races                   Entry 25000 ns · Ack 20...
+================================================================================
+§ Execution Fill & Position Blotter
+--------------------------------------------------------------------------------
+[Chronological Execution Fill & Position Blotter (7 Fills)]
+Time    Order  Side  Role   Fil...  BBO...  Cap...  Lots  Pos...  Reb...  Cum...
+13:...  #1     Buy   Maker  185.04  185...  +0....  15    15      +$0.42  +$0.49
+13:...  #4     Sell  Maker  185.06  185...  +0....  15    0       +$0.42  +$1.13
+13:...  #5     Buy   Maker  185.04  185...  +0....  15    15      +$0.42  +$1.70
+13:...  #8     Sell  Maker  185.06  185...  +0....  15    0       +$0.42  +$2.27
+13:...  #9     Buy   Maker  185.04  185...  +0....  15    15      +$0.42  +$2.83
+13:...  #12    Sell  Maker  185.06  185...  +0....  15    0       +$0.42  +$3.40
+13:...  #20    Sell  Maker  185.08  185...  +1....  15    -15     +$0.42  +$4.11
+--------------------------------------------------------------------------------
+[L3 Microstructure Simulation Methodology & Provenance] SHA-256:09c5ab36630c
+* Queue & Matching Physics: Price-Time FIFO slab matching under ExactL3Fifo d...
+* Exact MTM Identity: Net Total PnL ≡ Σ sign·(Mid_fill − Px_fill)·Qty + Σ Inv...
+--------------------------------------------------------------------------------
+SHA-256:09c5ab36630c
+--------------------------------------------------------------------------------
+
+tracked_fills=7 | final_tox=0.080

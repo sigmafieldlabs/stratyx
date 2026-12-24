@@ -1,0 +1,2 @@
+Session active: dispatched=1 fills=2 pos_lots=9 equity=$250001.02
+ReduceOnly & Kill: add_blocked=true reduce_ok=true cod_canceled=1 kill_tripped=true

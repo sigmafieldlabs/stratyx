@@ -572,6 +572,7 @@ pub struct LiveStrategySession<S: Strategy, F: MarketDataFeed, G: ExecutionGatew
     bar_spec: Option<BarSpec>,
     working_by_symbol: BTreeMap<ClientOrderId, SymbolId>,
     next_client_oid: u64,
+    initial_cash: f64,
     peak_equity: f64,
     orders_submitted: u64,
     risk_rejections: u64,
@@ -619,6 +620,7 @@ impl<S: Strategy, F: MarketDataFeed, G: ExecutionGateway> LiveStrategySession<S,
             bar_spec: None,
             working_by_symbol: BTreeMap::new(),
             next_client_oid: 1,
+            initial_cash,
             peak_equity: initial_cash,
             orders_submitted: 0,
             risk_rejections: 0,
@@ -921,8 +923,7 @@ impl<S: Strategy, F: MarketDataFeed, G: ExecutionGateway> LiveStrategySession<S,
             }
         }
         let net_eq = cash + mark_val;
-        let unrealized =
-            net_eq - self.peak_equity.min(cash) - self.runner.ledger().realized_trading_pnl();
+        let unrealized = net_eq - self.initial_cash - self.runner.ledger().realized_trading_pnl();
         SessionEquityBreakdown {
             net_equity: net_eq,
             unrealized_pnl: unrealized,

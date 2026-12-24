@@ -1,0 +1,21 @@
+Delay: $140.00 | Impact: $95.70 | Fees: $14.00 | Opp: $30.00
+IEX_DARK: 2 fills | Rebate -0.05 bps | Net +1s 0.89 bps
+EDGX_INV: 2 fills | Rebate 0.15 bps | Net +1s 0.81 bps
+NASDAQ: 2 fills | Rebate -0.30 bps | Net +1s 0.03 bps
+BATS_LIT: 1 fills | Rebate -0.30 bps | Net +1s -0.89 bps
+================================================================================
+STRATYX TRANSACTION COST ANALYSIS — AAPL Buy — Post-Trade TCA & Best-Executio...
+7 Fills across 4 Venues | VWAP $185.0337
+================================================================================
+Total Shortfall (IS)                                        +2.02 bps ($+279.70)
+Market Impact + Slip                                 +0.69 bps (Delay +1.01 bps)
+Explicit Fees/Rebate                                         +0.10 bps ($+14.00)
+Fill Completion                                            93.3% (Opp +0.22 bps)
+--------------------------------------------------------------------------------
+[MiFID II RTS 27/28 Venue Execution Scorecard]
+Venue     Fills  Share  Spread     Adv +1s    Rebate     Net +1s
+IEX_DARK  2      26.4%  +0.19 bps  +0.75 bps  -0.05 bps  +0.89 bps
+EDGX_INV  2      27.9%  -0.16 bps  +0.82 bps  +0.15 bps  +0.81 bps
+NASDAQ    2      30.7%  -0.44 bps  +0.77 bps  -0.30 bps  +0.03 bps
+BATS_LIT  1      15.0%  -0.65 bps  +0.05 bps  -0.30 bps  -0.89 bps
+--------------------------------------------------------------------------------

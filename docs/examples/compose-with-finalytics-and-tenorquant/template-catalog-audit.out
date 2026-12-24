@@ -1,0 +1,10 @@
+Canonical templates: 16
+  archetype agency_execution  : 3
+  archetype market_making     : 5
+  archetype proprietary_alpha : 5
+  archetype machine_learning  : 3
+  speeds HFT=6 MFT=8 LFT=2
+[HFT] hft_avellaneda_stoikov_l3          params=4 assets=4
+[MFT] mft_svi_options_chain_mm           params=4 assets=4
+[MFT] mft_almgren_chriss_execution       params=4 assets=5
+[MFT] mft_tcn_deeplob_sequence           params=3 assets=3

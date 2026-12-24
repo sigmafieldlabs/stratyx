@@ -1,0 +1,5 @@
+STRX journal written: frames=3 total_bytes=157
+  seq=1 kind=1 ts=1000000 len=18 checksum=0x84698106 payload=MKT:AAPL:18500:100
+  seq=2 kind=2 ts=1000050 len=21 checksum=0x6187b7f4 payload=CMD:BUY:AAPL:18500:25
+  seq=3 kind=4 ts=1000120 len=22 checksum=0xdeab1da6 payload=EXEC:FILL:501:18500:25
+Tamper check: frame1_ok=true frame2_checksum_rejected=true

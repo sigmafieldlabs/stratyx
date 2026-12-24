@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the checks that CI runs, across Rust, Python, and JavaScript/WebAssembly.
 #
-#   scripts/test.sh                  every stage (lint, rust, python, js)
-#   scripts/test.sh lint rust        only the stages named: lint, rust, python, js
+#   scripts/test.sh                  every stage (lint, rust, python, js, guides)
+#   scripts/test.sh lint rust        only the stages named: lint, rust, python, js, guides
 #
 # Every stage runs even when an earlier one fails, and a timed summary is printed at the end.
 # The exit status is non-zero if any stage failed.
@@ -28,16 +28,16 @@ if ! command -v node >/dev/null 2>&1 || ! node -e 'process.exit(Number(process.v
 fi
 
 if [ $# -eq 0 ]; then
-  stages=(lint rust python js)
+  stages=(lint rust python js guides)
 else
   stages=("$@")
 fi
 
 for stage in "${stages[@]}"; do
   case $stage in
-    lint | rust | python | js) ;;
+    lint | rust | python | js | guides) ;;
     *)
-      printf 'unknown stage: %s (expected: lint, rust, python, js)\n' "$stage" >&2
+      printf 'unknown stage: %s (expected: lint, rust, python, js, guides)\n' "$stage" >&2
       exit 2
       ;;
   esac
@@ -81,6 +81,7 @@ stage_lint() {
   run cargo clippy -p stratyx-wasm --target wasm32-unknown-unknown -- -D warnings
   run cargo run --quiet -p stratyx-codegen -- --check
   run .venv/bin/python scripts/generate_types.py --check
+  run .venv/bin/python scripts/reference_docs.py --check
   for ex in l3_market_making execution_and_sor alpha_tournament options_and_defi_mm tca_and_markouts live_paper_oems custom_strategies; do
     STRATYX_NO_BROWSER=1 run cargo run --quiet -p stratyx --example "$ex" >/dev/null
   done
@@ -129,6 +130,11 @@ stage_js() {
   fi
 }
 
+stage_guides() {
+  venv_python || return
+  run .venv/bin/python scripts/guides.py --python "$root/.venv/bin/python"
+}
+
 for stage in "${stages[@]}"; do
   printf '\n\033[1;34m== %s ==\033[0m\n' "$stage"
   stage_ok=1
@@ -138,6 +144,7 @@ for stage in "${stages[@]}"; do
     rust) stage_rust ;;
     python) stage_python ;;
     js) stage_js ;;
+    guides) stage_guides ;;
   esac
   seconds=$(($(date +%s) - start))
   if [ "$stage_ok" -eq 1 ]; then

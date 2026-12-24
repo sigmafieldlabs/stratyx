@@ -1,0 +1,2 @@
+FIX 4.4 session: logon=Active gap=RecoveryAwaitingResend recovered=Active next_in_seq=5
+FIX execution: outbound_frames=4 reconciled_fills=1 cash=$496299.20 state=LoggedOut

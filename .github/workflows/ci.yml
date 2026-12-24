@@ -28,10 +28,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --exclude stratyx-py --all-targets --all-features -- -D warnings
-      - name: Check JSON Schemas, generated bindings types, and runnable examples
+      - name: Check JSON Schemas, generated bindings types, API references, and runnable examples
         run: |
           cargo run -p stratyx-codegen -- --check
           python3 scripts/generate_types.py --check
+          python3 scripts/reference_docs.py --check
           for ex in l3_market_making execution_and_sor alpha_tournament options_and_defi_mm tca_and_markouts live_paper_oems custom_strategies; do
             STRATYX_NO_BROWSER=1 cargo run --quiet -p stratyx --example "$ex" >/dev/null
           done
@@ -132,3 +133,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo doc --workspace --exclude stratyx-py --no-deps --all-features
+
+  guides:
+    name: Guides and cross-language example parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Read the wasm-bindgen version from Cargo.lock
+        id: wasm-bindgen
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print }' Cargo.lock)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      - run: bash bindings/wasm/build.sh
+      - run: pip install maturin
+      - run: maturin build --release --out dist
+        working-directory: bindings/python
+      - run: pip install --ignore-installed dist/*.whl
+        working-directory: bindings/python
+      - run: python scripts/guides.py

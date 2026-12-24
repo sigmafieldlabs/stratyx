@@ -1,0 +1,2 @@
+Custom adapter: mkt_events=1 fills=1 pos=10 cod_cancels=1
+Outbound wire frames: NEW|1|AAPL|Buy|18500|10 ; NEW|2|AAPL|Buy|18495|10 ; CANCEL|2

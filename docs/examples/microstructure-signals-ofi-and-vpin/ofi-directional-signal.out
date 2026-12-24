@@ -1,0 +1,106 @@
+================================================================================
+STRATYX QUANTITATIVE STRATEGY BACKTEST — OfiDirectional — Quantitative Backte...
+2025-01-02 to 2025-04-30 (359 bars) | 1 Assets · Intraday | Cost 0.6 bps + Sq...
+PSR Significance: 81.3% | Smart Sharpe: 1.87 | Max Drawdown: −6.55% | Alpha R...
+================================================================================
+CAGR (Net)                                       +33.45% (Total +6.5% ($266.3K))
+Annualized Sharpe                                  1.91 (Smart 1.87 · PSR 81.3%)
+Sortino / Calmar                             2.76 / 5.11 (Omega 1.13 · UPI 8.81)
+Max Drawdown                                 −6.55% (Ulcer 3.34% · CDaR95 5.98%)
+Info Ratio vs Equal-Weight Universe                   -2.80 (α +23.30% · β 0.03)
+Friction & Capacity                             $21.0K (1281 bps/yr · Cap $2.1M)
+================================================================================
+§ Executive Performance & Risk Scorecard
+--------------------------------------------------------------------------------
+[Comprehensive Strategy Performance & Risk Scorecard]
+Metric                Strategy (Net)       Strategy (Gross)  Equal-Weight Uni...
+-- Returns & Compounding --
+Cumulative Return     +6.53%               +8.69%            +21.39%
+CAGR (Geometric A...  +33.45%              +46.27%           +142.14%
+Annualized Arithm...  +29.77%              +38.90%           +89.93%
+Mean Period Return    +0.018%              +0.024%           +0.055%
+Best / Worst Period   +0.90% / -0.85%      +0.90% / -0.82%   +1.12% / -0.96%
+Best / Worst Month    +5.02% / -1.65%      +5.33% / -1.11%   +16.77% / -5.99%
+Best / Worst Cale...  +6.53% / +6.53%      +8.69% / +8.69%   +21.39% / +21.39%
+Positive Months (%)   75.0%                75.0%             50.0%
+Positive Periods ...  51.5%                51.5%             56.0%
+Time in Market        93.9%                93.9%             100.0%
+-- Risk-Adjusted Ratios --
+Sharpe Ratio          1.91                 2.64              5.00
+Smart Sharpe (AR1...  1.87                 2.59              4.79
+Probabilistic Sha...  81.3%                89.1%             99.0%
+Sortino Ratio         2.76                 3.92              7.74
+Smart Sortino (AR...  2.71                 3.84              7.41
+Calmar Ratio          5.11                 7.57              11.77
+Omega Ratio           1.13                 1.18              1.35
+Gain-to-Pain Ratio    0.15                 0.20              0.37
+Common Sense Ratio    1.20                 1.31              1.47
+Ulcer Performance...  8.81                 15.30             26.88
+KeyQuant Serenity...  19.93                37.50             40.67
+-- Volatility, Drawdowns & Tail Risk --
+Annualized Volati...  13.53%               13.23%            17.19%
+Downside Semi-Dev...  9.33%                8.91%             11.10%
+Max Drawdown          −6.55%               −6.11%            −12.08%
+Average Underwate...  −3.18%               −2.55%            −4.09%
+Max Drawdown Dura...  246 bars             239 bars          150 bars
+Martin Ulcer Index    3.34%                2.76%             5.14%
+95% Conditional D...  −5.98%               −5.40%            −11.36%
+Skewness / Excess...  -0.05 / -0.39        +0.00 / -0.37     -0.05 / -0.53
+Lag-1 Return Auto...  +0.019               +0.019            +0.043
+95% Historical Va...  0.54% / 0.64%        0.52% / 0.62%     0.68% / 0.78%
+99% Historical Va...  0.69% / 0.76%        0.67% / 0.73%     0.83% / 0.90%
+99% Cornish-Fishe...  0.74%                0.71%             0.90%
+-- Benchmark-Relative Attribution (vs Equal-Weight Universe) --
+Jensen's Alpha (A...  +23.30%              —                 0.00%
+Market Beta (Full...  0.03                 —                 1.00
+Upside / Downside...  0.03 / -0.13         —                 1.00 / 1.00
+Upside / Downside...  0.2% / 9.6%          —                 100.0% / 100.0%
+Correlation / R²      +0.04 / 0.00         —                 +1.00 / 1.00
+Active CAGR / Tra...  -108.69% / 21.48%    —                 0.00% / 0.00%
+Information Ratio     -2.80                —                 0.00
+-- Trading, Friction & Capital Sizing --
+Profit Factor / P...  1.15x / 0.95x        1.20x / 0.99x     1.37x / 1.08x
+CPC Index / Tail ...  0.56 / 1.04          0.61 / 1.09       0.83 / 1.08
+Max Consecutive W...  7 / 8                7 / 8             9 / 8
+Full Kelly / Half...  5.00x / 2.50x        5.00x / 2.50x     5.00x / 2.50x
+Mean / Max Gross ...  0.75x / 0.81x        0.75x / 0.81x     1.00x / 1.00x
+Mean Long / Short...  +43.7% / -31.4% ...  +12.3% Net        +100.0% Net
+Rebalances / Annu...  336 / 290.9x/yr      290.9x/yr         Buy & Hold
+Annualized Fricti...  1281 bps/yr (44%...  0 bps/yr          —
+Est. Sqrt-Impact ...  $2.06M               —                 —
+================================================================================
+§ Cumulative Growth & Friction Survival
+================================================================================
+§ Underwater Drawdowns & Worst Episodes
+--------------------------------------------------------------------------------
+[Top-5 Worst Underwater Drawdown Episodes]
+Rank  Peak        Valley      Recovery    Depth   Decline  Recover...  Total ...
+#1    2025-02-06  2025-02-23  2025-04-29  −6.55%  51 bars  196 bars    247 bars
+#2    2025-04-29  2025-04-30  Ongoing     −1.91%  5 bars   Ongoing     6 bars
+#3    2025-01-17  2025-01-19  2025-01-21  −1.48%  7 bars   6 bars      13 bars
+#4    2025-01-12  2025-01-13  2025-01-15  −1.08%  2 bars   7 bars      9 bars
+#5    2025-01-09  2025-01-10  2025-01-12  −0.93%  3 bars   7 bars      10 bars
+================================================================================
+§ Rolling Regime & Parameter Stability
+================================================================================
+§ Calendar Seasonality & Return Distribution
+--------------------------------------------------------------------------------
+[Monthly Net Returns Matrix (%) (%)]
+Year  Jan  Feb  Mar  Apr  May  Jun  Jul  Aug  Sep  Oct  Nov  Dec    YTD
+2025 +5.0 -1.6 +1.3 +1.8    -    -    -    -    -    -    -    -   +6.5
+================================================================================
+§ Portfolio Exposure, Dynamic Weights & Asset Attribution
+--------------------------------------------------------------------------------
+[Per-Asset Performance, Turnover & Friction Attribution]
+Asset  Mean Wt  Gross Wt  Long %  Ann. ...  Gross...  Friction  Net PnL  Hit ...
+AAPL   +12.3%   75.1%     58%     290.9x    +$37.4K   $21.0K    +$16.3K  54.9%
+--------------------------------------------------------------------------------
+[Simulation Methodology & Reproducibility Provenance] SHA-256:d0d08644c028
+* Execution & Friction Model: Linear spread/commission 0.6 bps one-way plus n...
+* Statistical Rigor: Smart Sharpe/Sortino apply Lo (2002) lag-1 autocorrelati...
+* Zero Look-Ahead Guarantee: Target weights w_t decided at bar close t earn p...
+--------------------------------------------------------------------------------
+SHA-256:d0d08644c028
+--------------------------------------------------------------------------------
+
+equity=$266323.46 | sharpe=1.91

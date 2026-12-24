@@ -1,0 +1,27 @@
+================================================================================
+STRATYX ALPHA & OVERFITTING AUDIT — Multi-Strategy Tournament (5 Assets, 6 Tr...
+2024-01-02 to 2026-01-30 (543 bars) | Sqrt-Impact + Linear Costs
+CSCV Overfit (PBO): 4.8% | Top Deflated SR: 0.9% | Trials Audited: 6 Strategies
+================================================================================
+Top Net Sharpe                                                 -1.21 (Sweep 12d)
+Top Deflated SR (DSR)                                   0.9% (6 Trials Adjusted)
+CSCV Overfit (PBO)                               4.8% (252 Symmetric Partitions)
+Top CAGR                                            -0.02% (5 Assets · 543 Bars)
+================================================================================
+§ Multiple-Testing & Risk-Adjusted Scorecard
+--------------------------------------------------------------------------------
+[Multiple-Testing, Tail-Risk & Performance Scorecard]
+Str...  CAGR    Ann...  Sharpe  PSR   DSR   Sor...  Calmar  Max DD  99...  An...
+Swe...  -0.02%  0.01%   -1.49   1.4%  0.3%  -1.93   -0.39   −0.05%  0.00%  0.3x
+Swe...  -0.03%  0.01%   -1.80   0.4%  0.1%  -2.30   -0.42   −0.06%  0.00%  0.3x
+Swe...  -0.02%  0.01%   -1.45   1.7%  0.3%  -1.89   -0.40   −0.05%  0.00%  0.3x
+Swe...  -0.02%  0.02%   -1.21   3.8%  0.9%  -1.59   -0.37   −0.05%  0.00%  0.3x
+Swe...  -0.03%  0.02%   -1.94   0.2%  0.0%  -2.44   -0.41   −0.08%  0.00%  0.3x
+Swe...  -0.03%  0.02%   -1.94   0.2%  0.0%  -2.47   -0.41   −0.08%  0.00%  0.3x
+================================================================================
+§ Comparative Growth & Underwater Drawdowns
+================================================================================
+§ Risk-Return Frontier & CSCV Overfitting Logit Distribution
+--------------------------------------------------------------------------------
+
+pbo=4.8% | oos_rank=0.748 | splits=252

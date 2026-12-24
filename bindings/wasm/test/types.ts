@@ -1,8 +1,13 @@
 import init, {
   ExecMethod,
+  Execution,
+  ExecutionModel,
   Feed,
+  MlModelSpec,
   OrderMandate,
+  Resolution,
   RiskPolicy,
+  Runner,
   Strategy,
   Tca,
   Universe,
@@ -15,6 +20,8 @@ import init, {
   portfolioRiskMetrics,
   renderTearsheet,
   setShowHandler,
+  simulateConcentratedAmm,
+  strategyTemplates,
   version,
 } from '../pkg/index.js';
 import type { BarStepContext, BboSnapshot, ReplayContext } from '../pkg/index.js';
@@ -71,6 +78,24 @@ const joh = fitJohansen(10, 2, new Float64Array(20), 1);
 const hk = fitHawkes([0.1, 0.2, 0.3]);
 const rm = portfolioRiskMetrics([0.01, -0.005, 0.008]);
 const rep = renderTearsheet('{}');
+const tpls = strategyTemplates();
+const ammSim = simulateConcentratedAmm({ signedSwaps: [10, -25_000] });
+const perpFeed: Feed = datasets.l3CryptoPerpFeed();
+const scriptRun = Runner.backtest({
+  initialize(ctx) {
+    ctx.setExecutionModel(ExecutionModel.cash());
+    ctx.addEquity('AAPL', Resolution.Daily);
+  },
+  onData(ctx) {
+    void Execution.AlmgrenChriss;
+    void MlModelSpec.walkForwardRidgeGbdt(['ofi_zscore']);
+    ctx.liquidateAll();
+  },
+});
+void tpls;
+void ammSim;
+void perpFeed;
+void scriptRun;
 
 async function verifyWorkerTypes(): Promise<void> {
   const client = await StratyxWorkerClient.create();

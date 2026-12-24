@@ -1,0 +1,20 @@
+IEX_DARK: share 26.4% | spread +0.19 bps | adv1s +0.75 bps | net +0.89 bps
+EDGX_INV: share 27.9% | spread -0.16 bps | adv1s +0.82 bps | net +0.81 bps
+NASDAQ: share 30.7% | spread -0.44 bps | adv1s +0.77 bps | net +0.03 bps
+BATS_LIT: share 15.0% | spread -0.65 bps | adv1s +0.05 bps | net -0.89 bps
+================================================================================
+STRATYX TRANSACTION COST ANALYSIS — AAPL Buy — Post-Trade TCA & Best-Executio...
+7 Fills across 4 Venues | VWAP $185.0337
+================================================================================
+Total Shortfall (IS)                                        +0.85 bps ($+109.70)
+Market Impact + Slip                                 +0.74 bps (Delay +0.00 bps)
+Explicit Fees/Rebate                                         +0.11 bps ($+14.00)
+Fill Completion                                           100.0% (Opp +0.00 bps)
+--------------------------------------------------------------------------------
+[MiFID II RTS 27/28 Venue Execution Scorecard]
+Venue     Fills  Share  Spread     Adv +1s    Rebate     Net +1s
+IEX_DARK  2      26.4%  +0.19 bps  +0.75 bps  -0.05 bps  +0.89 bps
+EDGX_INV  2      27.9%  -0.16 bps  +0.82 bps  +0.15 bps  +0.81 bps
+NASDAQ    2      30.7%  -0.44 bps  +0.77 bps  -0.30 bps  +0.03 bps
+BATS_LIT  1      15.0%  -0.65 bps  +0.05 bps  -0.30 bps  -0.89 bps
+--------------------------------------------------------------------------------

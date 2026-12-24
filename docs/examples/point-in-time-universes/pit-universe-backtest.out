@@ -1,0 +1,5 @@
+Step 0: AAPL eps=1.88, MSFT eps=2.32 -> [-0.5, 0.5]
+Step 1: AAPL eps=1.88, MSFT eps=2.32 -> [-0.5, 0.5]
+Step 2: AAPL eps=2.65, MSFT eps=2.45 -> [0.5, -0.5]
+Step 3: AAPL eps=2.65, MSFT eps=2.45 -> [0.5, -0.5]
+Final equity: $1033672.77

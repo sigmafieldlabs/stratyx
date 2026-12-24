@@ -20,6 +20,7 @@ use ::stratyx::{
     render_tearsheet_from_json,
     signals::{fit_hawkes_mle, fit_johansen_cointegration},
     sim::{MftSimulationConfig, MultiAssetEventSimulator, ValidationSplitMode},
+    simulate_concentrated_amm as core_simulate_concentrated_amm,
     strategy::{
         OrderCommand, Strategy as EngineStrategy, StrategyContext, SviSmileSurface,
         VolSurfaceSource, american_baw_price, canonical_strategy_templates,
@@ -28,6 +29,8 @@ use ::stratyx::{
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+
+mod script_py;
 
 const VALIDATION_PREFIX: &str = "STRX_VALIDATION_JSON:";
 
@@ -54,7 +57,7 @@ fn to_json_err<T: serde::Serialize>(val: &T) -> PyResult<String> {
 /// Self-contained 80-column desk blotter and light/dark inline-SVG HTML5 tearsheet.
 #[pyclass(name = "Report")]
 #[derive(Clone)]
-struct PyReport {
+pub(crate) struct PyReport {
     blotter_text: String,
     html_body: String,
     report_json: String,
@@ -307,6 +310,20 @@ impl PyFeed {
     #[staticmethod]
     fn dataset_l3_equity(py: Python<'_>) -> PyResult<Self> {
         let inner = py.detach(datasets::l3_equity_feed).map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    #[staticmethod]
+    fn dataset_l3_crypto_perp(py: Python<'_>) -> PyResult<Self> {
+        let inner = py
+            .detach(datasets::l3_crypto_perp_feed)
+            .map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    #[staticmethod]
+    fn dataset_l3_fx_spot(py: Python<'_>) -> PyResult<Self> {
+        let inner = py.detach(datasets::l3_fx_spot_feed).map_err(to_py_err)?;
         Ok(Self { inner })
     }
 
@@ -575,6 +592,22 @@ impl PyUniverse {
     fn dataset_multi_asset(py: Python<'_>) -> PyResult<Self> {
         let inner = py
             .detach(datasets::multi_asset_universe)
+            .map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    #[staticmethod]
+    fn dataset_macro_futures(py: Python<'_>) -> PyResult<Self> {
+        let inner = py
+            .detach(datasets::multi_asset_macro_futures_universe)
+            .map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    #[staticmethod]
+    fn dataset_rates_credit_rv(py: Python<'_>) -> PyResult<Self> {
+        let inner = py
+            .detach(datasets::rates_credit_rv_universe)
             .map_err(to_py_err)?;
         Ok(Self { inner })
     }
@@ -933,6 +966,34 @@ fn render_tearsheet(py: Python<'_>, summary_json: &str) -> PyResult<PyReport> {
 fn list_strategy_templates_json() -> PyResult<String> {
     let tpls = canonical_strategy_templates();
     to_json_err(&tpls)
+}
+
+#[pyfunction]
+#[pyo3(signature = (initial_spot, fee_whole_bps, price_lower, price_upper, liquidity, hedge_band_token0, signed_swaps))]
+fn simulate_concentrated_amm_json(
+    py: Python<'_>,
+    initial_spot: f64,
+    fee_whole_bps: i32,
+    price_lower: f64,
+    price_upper: f64,
+    liquidity: f64,
+    hedge_band_token0: f64,
+    signed_swaps: Vec<f64>,
+) -> PyResult<String> {
+    let sim = py
+        .detach(move || {
+            core_simulate_concentrated_amm(
+                initial_spot,
+                fee_whole_bps,
+                price_lower,
+                price_upper,
+                liquidity,
+                hedge_band_token0,
+                &signed_swaps,
+            )
+        })
+        .map_err(to_py_err)?;
+    to_json_err(&sim)
 }
 
 #[pyclass(name = "BarEvent")]
@@ -1483,6 +1544,8 @@ fn stratyx(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(portfolio_risk_metrics_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_tearsheet, m)?)?;
     m.add_function(wrap_pyfunction!(list_strategy_templates_json, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_concentrated_amm_json, m)?)?;
     m.add_function(wrap_pyfunction!(run_mft_bars_backtest_json, m)?)?;
+    script_py::register_script_classes(m)?;
     Ok(())
 }

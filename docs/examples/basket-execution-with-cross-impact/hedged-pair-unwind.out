@@ -1,0 +1,16 @@
+unhedged_std=$22660.40 | hedged_std=$15363.97
+================================================================================
+STRATYX MATRIX ALMGREN-CHRISS — Coupled 3-Asset Cross-Impact Basket Execution
+Horizon 900s (6 slices) | λ=1.0e-4
+================================================================================
+Basket Legs                                                  3 Assets (6 Slices)
+Expected Impact Cost                        $11490.68 (Temp + Perm Cross-Impact)
+Trajectory Std Risk                               $15363.97 (Coupled Covariance)
+--------------------------------------------------------------------------------
+[Basket Leg Trajectory Summary]
+Symbol  Initial   Slice 1 Trade  Mid-Horizon  Terminal
+AAPL    +12000.0  +6423.6        +1206.0      0.0
+MSFT    -7500.0   -3673.3        -944.4       0.0
+NVDA    -4500.0   -2692.0        -304.6       0.0
+--------------------------------------------------------------------------------
+

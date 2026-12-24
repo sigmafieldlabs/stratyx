@@ -1,0 +1,4 @@
+Persisted AS JSON: fills=18 end_inv=+25 pnl=$+26.30
+  TWAP                     IS=4.50 bps risk=17.93 bps
+  Almgren-Chriss (λ=1e-4)  IS=7.01 bps risk=4.58 bps
+Rejected invalid JSON (2 issues): kalman_pairs.z_thresholds, kalman_pairs.gross_leverage

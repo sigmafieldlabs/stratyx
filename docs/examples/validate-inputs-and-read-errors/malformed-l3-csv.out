@@ -1,0 +1,4 @@
+Collected 3 CSV issues:
+  rows[0].ts_ns -> expected u64 nanoseconds
+  rows[1].side -> expected Buy/Sell
+  rows[2].price -> expected finite price >= 0

@@ -19,6 +19,7 @@ import webbrowser
 from array import array
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -33,14 +34,30 @@ from ._types import (
     VenueScorecardDict,
 )
 from .stratyx import (
+    BarEvent,
     Bbo,
+    MftContext,
     NativeBacktestRun,
+    NativeBarRecord as BarRecord,
     NativeBasketExecutionRun,
+    NativeBboQuote as BboQuote,
+    NativeBollingerIndicator as BollingerIndicator,
+    NativeCoarseAsset as CoarseAsset,
+    NativeDataSlice as DataSlice,
     NativeExecutionComparison,
     NativeFeed,
+    NativeFineFundamental as FineFundamental,
+    NativeKalmanSpreadIndicator as KalmanSpreadIndicator,
+    NativeMlModelIndicator as MlModelIndicator,
     NativeReplayRun,
+    NativeScalarIndicator as ScalarIndicator,
+    NativeScriptBacktestRun,
+    NativeSetupContext as SetupContext,
     NativeStrategyComparison,
+    NativeSviSurfaceIndicator as SviSurfaceIndicator,
+    NativeSymbolHandle as SymbolHandle,
     NativeTcaRun,
+    NativeTradeContext as TradeContext,
     NativeUniverse,
     NativeWalkForwardRun,
     ReplayContext,
@@ -55,8 +72,12 @@ from .stratyx import (
     evaluate_tca_json as _raw_evaluate_tca_json,
     fit_hawkes_json as _raw_fit_hawkes_json,
     fit_johansen_json as _raw_fit_johansen_json,
+    list_strategy_templates_json as _raw_list_strategy_templates_json,
     portfolio_risk_metrics_json as _raw_portfolio_risk_metrics_json,
     render_tearsheet as _raw_render_tearsheet,
+    run_mft_bars_backtest_json as _raw_run_mft_bars_backtest_json,
+    run_strategy_script as _raw_run_strategy_script,
+    simulate_concentrated_amm_json as _raw_simulate_concentrated_amm_json,
     solve_basket_execution as _raw_solve_basket_execution,
     version,
 )
@@ -342,7 +363,16 @@ def _wrap_tca(native: NativeTcaRun) -> TcaOutcome:
 
 
 class Strategy:
-    """Ergonomic Python builders producing validated `StrategySpec` dictionaries."""
+    """Ergonomic Python builders producing validated `StrategySpec` dictionaries, and base class for unified `Runner.backtest` scripts (`initialize` + `on_data`)."""
+
+    def initialize(self, ctx: SetupContext) -> None:
+        """Configures dates, cash, execution model, asset subscriptions, and stateful indicators."""
+
+    def on_data(self, ctx: TradeContext, data: DataSlice) -> None:
+        """Invoked causally on every aligned bar or Level-3 top-of-book step."""
+
+    def on_end_of_algorithm(self, ctx: TradeContext) -> None:
+        """Optional end-of-simulation callback for final logging or liquidation."""
 
     @staticmethod
     def avellaneda_stoikov(
@@ -472,6 +502,40 @@ class Strategy:
                     "max_single_weight": 0.25,
                 },
             },
+        }
+
+    @staticmethod
+    def options_market_maker(
+        *,
+        atm_vol: float = 0.24,
+        svi_rho: float = -0.35,
+        half_spread_ticks: float = 2.0,
+        vega_skew_coeff: float = 0.02,
+        mmp_max_fills: int = 5,
+    ) -> dict[str, Any]:
+        return {
+            "type": "options_market_maker",
+            "atm_vol": atm_vol,
+            "svi_rho": svi_rho,
+            "half_spread_ticks": half_spread_ticks,
+            "vega_skew_coeff": vega_skew_coeff,
+            "mmp_max_fills": mmp_max_fills,
+        }
+
+    @staticmethod
+    def defi_amm_lp(
+        *,
+        price_lower: float = 175.0,
+        price_upper: float = 195.0,
+        liquidity: float = 100_000.0,
+        hedge_band_token0: float = 2.5,
+    ) -> dict[str, Any]:
+        return {
+            "type": "defi_amm_lp",
+            "price_lower": price_lower,
+            "price_upper": price_upper,
+            "liquidity": liquidity,
+            "hedge_band_token0": hedge_band_token0,
         }
 
     @staticmethod
@@ -1031,8 +1095,28 @@ class datasets:  # noqa: N801 - module-style namespace matching `stratyx::datase
         return Feed(_call_checked(NativeFeed.dataset_l3_equity))
 
     @staticmethod
+    def l3_crypto_perp_feed() -> Feed:
+        """Active 24/7 `BTCUSDT` perpetual futures Level-3 Market-By-Order session."""
+        return Feed(_call_checked(NativeFeed.dataset_l3_crypto_perp))
+
+    @staticmethod
+    def l3_fx_spot_feed() -> Feed:
+        """Active `EURUSD` institutional FX ECN Level-3 session (`0.1`-pip ticks)."""
+        return Feed(_call_checked(NativeFeed.dataset_l3_fx_spot))
+
+    @staticmethod
     def multi_asset_universe() -> Universe:
         return Universe(_call_checked(NativeUniverse.dataset_multi_asset))
+
+    @staticmethod
+    def multi_asset_macro_futures_universe() -> Universe:
+        """Multi-product CTA futures universe (`ES`, `ZN`, `E6`, `GC`, `CL`)."""
+        return Universe(_call_checked(NativeUniverse.dataset_macro_futures))
+
+    @staticmethod
+    def rates_credit_rv_universe() -> Universe:
+        """Fixed-income rates & corporate credit relative-value universe (`UST2Y`, `UST10Y`, `SOFR10Y`, `CDXIG`, `IGCORP`)."""
+        return Universe(_call_checked(NativeUniverse.dataset_rates_credit_rv))
 
     @staticmethod
     def execution_mandate() -> dict[str, Any]:
@@ -1150,29 +1234,315 @@ def render_tearsheet(summary: Mapping[str, Any] | str) -> Report:
     return _call_checked(_raw_render_tearsheet, _to_json_arg(summary))
 
 
+def strategy_templates() -> list[dict[str, Any]]:
+    """Returns all 16 canonical multi-asset `Stratyx` strategy template descriptors."""
+    return json.loads(_call_checked(_raw_list_strategy_templates_json))
+
+
+def simulate_concentrated_amm(
+    *,
+    initial_spot: float = 3_500.0,
+    fee_whole_bps: int = 5,
+    price_lower: float = 3_200.0,
+    price_upper: float = 3_800.0,
+    liquidity: float = 250_000.0,
+    hedge_band_token0: float = 0.5,
+    signed_swaps: Sequence[float],
+) -> dict[str, Any]:
+    """Simulates a `Uniswap v3` concentrated-liquidity LP range with CEX perpetual delta-hedging and pathwise `LVR`."""
+    raw = _call_checked(
+        _raw_simulate_concentrated_amm_json,
+        initial_spot,
+        fee_whole_bps,
+        price_lower,
+        price_upper,
+        liquidity,
+        hedge_band_token0,
+        [float(s) for s in signed_swaps],
+    )
+    return json.loads(raw)
+
+
+def run_mft_bars_backtest(
+    bars_csv_or_table: Any,
+    handler: Any,
+    *,
+    initial_cash: float = 1_000_000.0,
+    price_scale: float = 100.0,
+) -> dict[str, Any]:
+    """Runs an intraday multi-asset `MFT` event-driven strategy (`on_bar(ctx, bar)` + `submit_bracket`) over OHLCV bars."""
+    if isinstance(bars_csv_or_table, str):
+        bars_csv = bars_csv_or_table
+    else:
+        bar_cols = ("symbol", "open_ns", "close_ns", "open", "high", "low", "close", "volume")
+        bars_csv = _tabular_to_csv(bars_csv_or_table, bar_cols)
+    raw = _call_checked(
+        _raw_run_mft_bars_backtest_json,
+        bars_csv,
+        handler,
+        initial_cash,
+        price_scale,
+    )
+    return json.loads(raw)
+
+
+class Resolution:
+    """Sampling resolution or information-driven bar clock for `SetupContext` subscriptions."""
+
+    TickL3 = ("TickL3", 0)
+    Second = ("Second", 1)
+    Minute = ("Minute", 60)
+    Hour = ("Hour", 3600)
+    Daily = ("Daily", 86400)
+    Monthly = ("Monthly", 2592000)
+
+    @staticmethod
+    def Tick(trades_per_bar: int) -> tuple[str, int]:
+        return ("Tick", int(trades_per_bar))
+
+    @staticmethod
+    def Volume(lots_per_bar: int) -> tuple[str, int]:
+        return ("Volume", int(lots_per_bar))
+
+    @staticmethod
+    def Dollar(notional_per_bar: int) -> tuple[str, int]:
+        return ("Dollar", int(notional_per_bar))
+
+    @staticmethod
+    def DollarImbalance(threshold_usd: int) -> tuple[str, int]:
+        return ("DollarImbalance", int(threshold_usd))
+
+    @staticmethod
+    def VolumeImbalance(threshold_lots: int) -> tuple[str, int]:
+        return ("VolumeImbalance", int(threshold_lots))
+
+
+class QueueModel(str, Enum):
+    """Level-3 passive limit-order queue priority model."""
+
+    ExactL3Fifo = "ExactL3Fifo"
+    PowerLawFifo = "PowerLawFifo"
+    ProRata = "ProRata"
+    PessimisticTail = "PessimisticTail"
+
+
+class AccountType:
+    """Vendor-neutral account collateral and margining regime."""
+
+    Cash = ("Cash", 1.0)
+    PortfolioMargin = ("PortfolioMargin", 6.0)
+
+    @staticmethod
+    def CrossMargin(max_leverage: float = 5.0) -> tuple[str, float]:
+        return ("CrossMargin", float(max_leverage))
+
+
+class ExecutionModel:
+    """Vendor-neutral execution, fee/rebate, margin, and wire-latency model."""
+
+    def __init__(
+        self,
+        account: Any = AccountType.PortfolioMargin,
+        maker_bps: float = -0.2,
+        taker_bps: float = 1.0,
+        latency_us: int = 50,
+        queue_model: QueueModel = QueueModel.PowerLawFifo,
+    ) -> None:
+        self.account = account
+        self.maker_bps = float(maker_bps)
+        self.taker_bps = float(taker_bps)
+        self.latency_us_val = int(latency_us)
+        self.queue = queue_model
+
+    @staticmethod
+    def cash() -> ExecutionModel:
+        return ExecutionModel(AccountType.Cash, maker_bps=0.0, taker_bps=1.5)
+
+    @staticmethod
+    def cross_margin(max_leverage: float = 5.0) -> ExecutionModel:
+        return ExecutionModel(AccountType.CrossMargin(max_leverage), maker_bps=-0.2, taker_bps=1.0)
+
+    @staticmethod
+    def portfolio_margin() -> ExecutionModel:
+        return ExecutionModel(AccountType.PortfolioMargin, maker_bps=-0.2, taker_bps=1.0)
+
+    def fees_bps(self, maker_bps: float, taker_bps: float) -> ExecutionModel:
+        self.maker_bps = float(maker_bps)
+        self.taker_bps = float(taker_bps)
+        return self
+
+    def latency_us(self, latency_us: int) -> ExecutionModel:
+        self.latency_us_val = int(latency_us)
+        return self
+
+    def queue_model(self, queue_model: QueueModel) -> ExecutionModel:
+        self.queue = queue_model
+        return self
+
+
+class RiskLimits:
+    """Synchronous pre-trade risk limits for unified `Strategy` scripts."""
+
+    def __init__(
+        self,
+        max_position_pct: float = 1.0,
+        max_order_lots: int = 5_000,
+        max_position_lots: int = 25_000,
+        max_drawdown_pct: float = 15.0,
+        price_collar_bps: float = 300.0,
+    ) -> None:
+        self.max_position_pct = float(max_position_pct)
+        self.max_order_lots = int(max_order_lots)
+        self.max_position_lots = int(max_position_lots)
+        self.max_drawdown_pct = float(max_drawdown_pct)
+        self.price_collar_bps = float(price_collar_bps)
+
+
+class Execution(str, Enum):
+    """Child-order execution and market-impact slicing style."""
+
+    Market = "Market"
+    PostOnlyPeg = "PostOnlyPeg"
+    Twap = "Twap"
+    Vwap = "Vwap"
+    AlmgrenChriss = "AlmgrenChriss"
+    ObizhaevaWang = "ObizhaevaWang"
+
+
+class Optimizer(str, Enum):
+    """Cross-sectional portfolio construction solver."""
+
+    EqualWeight = "EqualWeight"
+    InverseVol = "InverseVol"
+    RiskParity = "RiskParity"
+    MinVariance = "MinVariance"
+    MaxSharpe = "MaxSharpe"
+    Hrp = "Hrp"
+
+
+class Covariance(str, Enum):
+    """Covariance matrix estimation and random-matrix denoising method."""
+
+    Sample = "Sample"
+    Ewma = "Ewma"
+    LedoitWolf = "LedoitWolf"
+    Denoised = "Denoised"
+
+
+class MlModelSpec:
+    """Configuration for a rolling purged walk-forward machine-learning alpha regressor."""
+
+    def __init__(
+        self,
+        features: Sequence[str],
+        target_horizon_bars: int = 5,
+        train_window_bars: int = 120,
+        retrain_every_bars: int = 25,
+        purge_embargo_bars: int = 5,
+    ) -> None:
+        self.features = [str(f) for f in features]
+        self.target_horizon_bars = int(target_horizon_bars)
+        self.train_window_bars = int(train_window_bars)
+        self.retrain_every_bars = int(retrain_every_bars)
+        self.purge_embargo_bars = int(purge_embargo_bars)
+
+    @staticmethod
+    def walk_forward_ridge_gbdt(
+        features: Sequence[str],
+        target_horizon_bars: int = 5,
+        train_window_bars: int = 120,
+        retrain_every_bars: int = 25,
+        purge_embargo_bars: int = 5,
+    ) -> MlModelSpec:
+        return MlModelSpec(
+            features=features,
+            target_horizon_bars=target_horizon_bars,
+            train_window_bars=train_window_bars,
+            retrain_every_bars=retrain_every_bars,
+            purge_embargo_bars=purge_embargo_bars,
+        )
+
+
+@dataclass(frozen=True)
+class ScriptBacktestRun(_OutcomeDisplayMixin):
+    """Completed unified `Strategy` script backtest outcome with 45-metric tearsheet & blotter."""
+
+    final_equity: float
+    total_return_pct: float
+    sharpe_ratio: float
+    max_drawdown_pct: float
+    results: dict[str, Any]
+    report: Report
+
+
+class Runner:
+    """Executes unified `Strategy` (`initialize` + `on_data`) scripts inside the Rust engine."""
+
+    @staticmethod
+    def backtest(strategy: Any, *, name: str | None = None) -> ScriptBacktestRun:
+        native: NativeScriptBacktestRun = _call_checked(_raw_run_strategy_script, strategy, name)
+        return ScriptBacktestRun(
+            final_equity=native.final_equity,
+            total_return_pct=native.total_return_pct,
+            sharpe_ratio=native.sharpe_ratio,
+            max_drawdown_pct=native.max_drawdown_pct,
+            results=json.loads(native.results_json()),
+            report=native.report(),
+        )
+
+
+__version__: str = version()
+
 __all__ = [
+    "__version__",
+    "AccountType",
     "BacktestOutcome",
+    "BarEvent",
+    "BarRecord",
     "BarStepContext",
     "BasketExecutionOutcome",
     "Bbo",
+    "BboQuote",
+    "BollingerIndicator",
+    "CoarseAsset",
+    "Covariance",
     "CscvPboDict",
+    "DataSlice",
     "ExecMethod",
     "ExecMethodDict",
+    "Execution",
+    "ExecutionModel",
     "ExecutionOutcome",
     "Feed",
+    "FineFundamental",
+    "KalmanSpreadIndicator",
+    "MftContext",
+    "MlModelIndicator",
+    "MlModelSpec",
+    "Optimizer",
     "OrderMandate",
     "OrderMandateDict",
+    "QueueModel",
     "ReplayContext",
     "ReplayOutcome",
     "Report",
+    "Resolution",
+    "RiskLimits",
     "RiskPolicy",
     "RiskPolicyDict",
+    "Runner",
+    "ScalarIndicator",
+    "ScriptBacktestRun",
+    "SetupContext",
     "Strategy",
     "StrategySpecDict",
+    "SviSurfaceIndicator",
+    "SymbolHandle",
     "Tca",
     "TcaBreakdownDict",
     "TcaOutcome",
     "TournamentOutcome",
+    "TradeContext",
     "Universe",
     "ValidationError",
     "ValidationIssueDict",
@@ -1187,7 +1557,10 @@ __all__ = [
     "fit_johansen",
     "portfolio_risk_metrics",
     "render_tearsheet",
+    "run_mft_bars_backtest",
     "set_show_handler",
     "show_html",
+    "simulate_concentrated_amm",
+    "strategy_templates",
     "version",
 ]

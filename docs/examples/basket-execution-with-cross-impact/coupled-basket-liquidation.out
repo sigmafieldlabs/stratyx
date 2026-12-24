@@ -1,0 +1,16 @@
+================================================================================
+STRATYX MATRIX ALMGREN-CHRISS — Coupled 3-Asset Cross-Impact Basket Execution
+Horizon 900s (6 slices) | λ=1.0e-4
+================================================================================
+Basket Legs                                                  3 Assets (6 Slices)
+Expected Impact Cost                       $100532.89 (Temp + Perm Cross-Impact)
+Trajectory Std Risk                               $63729.24 (Coupled Covariance)
+--------------------------------------------------------------------------------
+[Basket Leg Trajectory Summary]
+Symbol  Initial   Slice 1 Trade  Mid-Horizon  Terminal
+AAPL    +12000.0  +9553.7        +143.6       0.0
+MSFT    +8000.0   +7150.8        -160.5       0.0
+NVDA    +15000.0  +11552.2       +232.5       0.0
+--------------------------------------------------------------------------------
+
+impact=$100532.89 | risk_std=$63729.24

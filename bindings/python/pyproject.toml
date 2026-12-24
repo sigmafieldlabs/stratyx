@@ -16,15 +16,14 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Financial and Insurance Industry",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
-  "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Rust",
-  "Topic :: Office/Business :: Financial",
+  "Topic :: Office/Business :: Financial :: Investment",
   "Typing :: Typed",
 ]
 dependencies = []
@@ -44,6 +43,7 @@ test = ["pytest>=8", "jsonschema>=4"]
 python-source = "python"
 module-name = "stratyx.stratyx"
 features = ["pyo3/extension-module"]
+include = [{ path = "LICENSE-MIT", format = "sdist" }, { path = "LICENSE-APACHE", format = "sdist" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

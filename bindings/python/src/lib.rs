@@ -301,10 +301,21 @@ impl PyFeed {
         parquet_bytes: &[u8],
         price_scale: f64,
     ) -> PyResult<Self> {
-        let inner = py
-            .detach(|| Feed::from_book_events_parquet(parquet_bytes, price_scale))
-            .map_err(to_py_err)?;
-        Ok(Self { inner })
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let inner = py
+                .detach(|| Feed::from_book_events_parquet(parquet_bytes, price_scale))
+                .map_err(to_py_err)?;
+            Ok(Self { inner })
+        }
+        #[cfg(target_family = "wasm")]
+        {
+            let _ = (py, parquet_bytes, price_scale);
+            Err(to_py_err(StrxError::invalid(
+                "parquet_bytes",
+                "Parquet binary decoding is disabled in WebAssembly/Pyodide builds; use Feed.from_l3_csv, Feed.from_bars_csv, or Feed.from_dbn_bytes",
+            )))
+        }
     }
 
     #[staticmethod]

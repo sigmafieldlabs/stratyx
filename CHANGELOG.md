@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 
 - **14-Crate Deterministic Rust Engine & Multi-Language Bindings:** Initial public release of the
@@ -50,4 +52,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Schemas in `schema/`, and drift-checked Python and JavaScript/TypeScript API reference manuals in
   `docs/reference/`.
 
-[Unreleased]: https://github.com/sigmafieldlabs/stratyx/commits/HEAD
+[Unreleased]: https://github.com/sigmafieldlabs/stratyx/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sigmafieldlabs/stratyx/releases/tag/v0.1.0
